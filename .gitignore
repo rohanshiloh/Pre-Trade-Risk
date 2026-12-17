@@ -1,0 +1,6 @@
+var.q
+live_single.csv
+res.json
+ptr.log
+__pycache__/
+.DS_Store
