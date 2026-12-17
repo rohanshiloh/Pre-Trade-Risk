@@ -10,6 +10,7 @@ system"l var.q";
 .ptr.VOL:.25 .22 .45 .3 .55 .32 .28 .22;                                       / annual
 .ptr.SECS:3600; .ptr.NS:1000000000; .ptr.T:.ptr.SECS*.ptr.NS;                 / one hour of session, in nanoseconds
 .ptr.SG:.ptr.VOL%sqrt 252*23400; .ptr.HW:.0002;                               / per-second vol; half spread, 2bp
+.ptr.ADV:5.5e7 2.2e7 2.5e8 4.5e7 9e7 1.4e7 2.8e7 9e6;                          / average daily volume, shares
 / two factors drive the names: market, and a style factor (growth long, value short), plus specific moves
 .ptr.B:(1.1 .5;1 .5;1.6 1;1.2 .7;1.8 1;1.25 .8;1.05 .6;.9 -1f);               / B: names x factors
 .ptr.FV:.15 .08%sqrt 252*23400;                                                / true factor vols, per second
@@ -87,14 +88,14 @@ system"l var.q";
   B,:.ptr.portflow[];
   B,:(update sym:` from .ptr.blk[enlist 2400*NS;4;0;0;0;0;`kil;-1]; update sym:` from .ptr.blk[enlist 2700*NS;4;0;0;0;0;`unk;-1]);
   E:raze B; E:E iasc E`t; E:update t:(.ptr.T-1)&t from E;                     / stable sort; follow-ups past the close stamped at it
-  (update eid:i from E;`fat`bad`sweep`dup`wash!where each D`fat`bad`sw`du`wa)}
+  (update eid:i from E;`fat`bad`sweep`dup`cross!where each D`fat`bad`sw`du`wa)}
 .ptr.G:.ptr.gen[]; .ptr.E:.ptr.G 0; .ptr.INJ:.ptr.G 1;
 / each order with the NBBO that prevailed when it arrived: an asof join against the quote stream
 .ptr.EQ:aj[`sym`t;.ptr.E;select sym,t:time,bid,ask from .ptr.Q];
 
 / ======================= limits: per client, per name =======================
-.ptr.RS:`ok`kill`rate`qty`notional`collar`dup`wash`pos`gross`net`credit`factor`unknown;
-.ptr.LIM:`maxq`maxn`coll`posl`poss`gross`net`cred`fact`rate`dupw`ratew!(
+.ptr.RS:`ok`kill`rate`qty`notional`collar`dup`cross`pos`gross`net`credit`factor`liquidity`unknown;
+.ptr.LIM:`maxq`maxn`coll`posl`poss`gross`net`cred`fact`liq`rate`dupw`ratew!(
   25000 25000 25000 25000 25000 1e5;                                           / shares per order
   2e6 2e6 3e6 7e5 2e6 1e7;                                                     / notional per order
   .ptr.NSY#.025;                                                               / price collar, fraction of NBBO mid, per name
@@ -104,6 +105,7 @@ system"l var.q";
   1.15e7 4.2e6 4.5e6 1.2e7 7e6 5.5e8;                                          / net, $
   3.8e6 3.3e6 2.4e6 2e6 2.8e6 3e7;                                             / credit: open-order notional, $
   2.38e5 1.5e5 1.14e5 1.8e5 1.3e5 9e6;                                         / factor: one-day sigma of B F B' + D, $
+  .01 .01 .01 .01 .01 .4;                                                      / liquidity: days to liquidate at 10% of ADV
   100 50 50 50 50 50;                                                          / messages per trailing second
   1000000000;1000000000)                                                       / duplicate and throttle windows, ns
 
@@ -119,7 +121,7 @@ system"l var.q";
 
 / ======================= the engine: one handler per event =======================
 .ptr.out:{[ok;r;m;v;l;h;u] `ok`rsn`msk`val`lim`hid`u!(ok;r;m;"f"$v;"f"$l;"f"$h;u)}
-.ptr.pass:.ptr.out[1b;0;0;0;0;0;5#0n]; .ptr.unk:.ptr.out[0b;13;0;0;0;0;5#0n];
+.ptr.pass:.ptr.out[1b;0;0;0;0;0;6#0n]; .ptr.unk:.ptr.out[0b;14;0;0;0;0;6#0n];
 .ptr.on:{[e] tt:e`t; ci:.ptr.CL?e`cl; ev:e`ev; kk:e`oid;
   if[ev in`new`amd`cxl; @[`.ptr.M;ci;{[x;y;t] (x where x>y),t}[;tt-.ptr.L`ratew;tt]]];
   $[ev=`kil;.ptr.onkil ci;
@@ -133,41 +135,43 @@ system"l var.q";
   `.ptr.O set delete from .ptr.O where c=ci; .ptr.pass}
 .ptr.onfil:{[kk;qq] o:.ptr.row[.ptr.K;kk];
   if[not null o`c; f:qq&o`rem; .[`.ptr.pos;(o`c;o`s);+;f*o`sd];               / the venue filled it before the mass cancel landed
-    `.ptr.K upsert @[o;`rem;-;f]; :.ptr.pass];
+    o[`rem]-:f; $[0>=o`rem;`.ptr.K set delete from .ptr.K where oid=kk;`.ptr.K upsert o]; :.ptr.pass];   / done: forget it
   o:.ptr.row[.ptr.O;kk]; if[null o`c; :.ptr.unk];                              / never reached the venue
   f:qq&o`rem; .[`.ptr.pos;(o`c;o`s);+;f*o`sd];
   if[o`rsv; .ptr.res[o;-1]]; o[`rem]-:f; if[o`rsv; .ptr.res[o;1]];
   $[0>=o`rem;[if[o`rsv; .ptr.res[o;-1]]; `.ptr.O set delete from .ptr.O where oid=kk];`.ptr.O upsert o];
   .ptr.pass}
-.ptr.oncxd:{[kk] o:.ptr.row[.ptr.O;kk]; if[null o`c; :.ptr.unk];
+.ptr.oncxd:{[kk] if[not null .ptr.row[.ptr.K;kk]`c; `.ptr.K set delete from .ptr.K where oid=kk; :.ptr.pass];   / the mass cancel confirmed
+  o:.ptr.row[.ptr.O;kk]; if[null o`c; :.ptr.unk];
   if[o`rsv; .ptr.res[o;-1]]; `.ptr.O set delete from .ptr.O where oid=kk; .ptr.pass}
 .ptr.oncxl:{[kk] o:.ptr.row[.ptr.O;kk]; if[(null o`c)|not o`live; :.ptr.unk];
   o[`live]:0b; if[not .ptr.cons; .ptr.res[o;-1]; o[`rsv]:0b];                  / optimistic: release on the request
   `.ptr.O upsert o; .ptr.pass}
 
-/ the exposures an order would leave: worst-case $ long and short in the name, gross, net, credit, factor sigma
+/ the exposures an order would leave: worst-case $ long and short in the name, gross, net, credit, factor sigma, liquidity
 .ptr.expo:{[ci;si;dd;dq;dn;k] mids:.ptr.MID[;k]; mid:mids si;
-  lb:((.ptr.pos[ci;si]+.ptr.rb[ci;si])+$[dd=1;dq;0f])*mid; sh:neg ((.ptr.pos[ci;si]-.ptr.rs[ci;si])-$[dd=-1;dq;0f])*mid;
+  lq:(.ptr.pos[ci;si]+.ptr.rb[ci;si])+$[dd=1;dq;0f]; sq:neg (.ptr.pos[ci;si]-.ptr.rs[ci;si])-$[dd=-1;dq;0f];   / worst-case shares
   x:(((.ptr.pos ci)+.ptr.rb ci)-.ptr.rs ci)*mids; x[si]+:dd*dn;                  / dollars per name, the order filled
-  (lb;sh;((abs[.ptr.pos ci] mmu mids)+.ptr.rn ci)+dn;abs ((((.ptr.pos ci)+.ptr.rb ci)-.ptr.rs ci) mmu mids)+dd*dn;.ptr.rn[ci]+dn;.ptr.frisk x)}
+  (lq*mid;sq*mid;((abs[.ptr.pos ci] mmu mids)+.ptr.rn ci)+dn;abs ((((.ptr.pos ci)+.ptr.rb ci)-.ptr.rs ci) mmu mids)+dd*dn;.ptr.rn[ci]+dn;
+   .ptr.frisk x;(lq|sq)%.1*.ptr.ADV si)}                                        / the last: days to liquidate at 10% of ADV
 / the checks, in order; the first failure is the reason, every failure goes in the mask
 .ptr.check:{[e] tt:e`t; ci:.ptr.CL?e`cl; si:.ptr.SYM?e`sym; dd:e`side; qq:e`qty; pp:e`px; ev:e`ev; kk:e`oid; L:.ptr.L; o:();
-  if[ev=`amd; o:.ptr.row[.ptr.O;kk]; if[(null o`c)|not o`live; :.ptr.unk]];
+  if[ev=`amd; o:.ptr.row[.ptr.O;kk]; if[(null o`c)|(not o`live)|not (o`c`s`sd)~(ci;si;dd); :.ptr.unk]];   / an amend must match its order
   dq:$[ev=`amd;qq-o`rem;qq]; dn:$[ev=`amd;(qq*pp)-(o`rem)*o`px;qq*pp]; f:();
   if[.ptr.kill ci; f,:enlist(1;1f;0f)];
   if[(n:count .ptr.M ci)>L[`rate] ci; f,:enlist(2;n;L[`rate] ci)];
   if[qq>L[`maxq] ci; f,:enlist(3;qq;L[`maxq] ci)];
   if[(qq*pp)>L[`maxn] ci; f,:enlist(4;qq*pp;L[`maxn] ci)];
-  if[(dv:abs -1+pp%.ptr.MID[si;tt div .ptr.NS])>L[`coll] si; f,:enlist(5;dv;L[`coll] si)];
+  if[(null dv)|(dv:abs -1+pp%.ptr.MID[si;tt div .ptr.NS])>L[`coll] si; f,:enlist(5;dv;L[`coll] si)];   / no valid reference price: fail closed
   if[ev=`new; if[count select from .ptr.RC where c=ci,t>tt-L`dupw,s=si,sd=dd,qt=qq,px=pp; f,:enlist(6;1f;0f)]];
   h:exec sum rem*px from .ptr.O where c=ci,not rsv;                            / working at the venue, not reserved
   w:select from (0!.ptr.O) where oid<>kk,c=ci,s=si,live,sd=neg dd,0<=dd*pp-px;   / crosses: buy at or above, sell at or below
   if[count w; f,:enlist(7;first w`px;pp)];
-  x:.ptr.expo[ci;si;dd;dq;dn;tt div .ptr.NS]; lm:L[`gross`net`cred`fact][;ci];
+  x:.ptr.expo[ci;si;dd;dq;dn;tt div .ptr.NS]; lm:L[`gross`net`cred`fact`liq][;ci];
   $[x[0]>L[`posl] ci;f,:enlist(8;x 0;L[`posl] ci);x[1]>L[`poss] ci;f,:enlist(8;x 1;L[`poss] ci);::];
-  f,:raze {[x;lm;j] $[x[j]>lm j;enlist(9+j;x j;lm j);()]}[2_x;lm] each til 4;
+  f,:raze {[x;lm;j] $[x[j]>lm j;enlist(9+j;x j;lm j);()]}[2_x;lm] each til 5;
   u:((x[0]%L[`posl] ci)|x[1]%L[`poss] ci),(2_x)%lm;
-  if[$[ev=`amd;(qq<=o`rem)&pp=o`px;0b]; f:f where 1=f[;0]];                   / risk-reducing amend: only the kill switch stops it
+  if[$[ev=`amd;(qq<=o`rem)&pp=o`px;0b]; f:f where f[;0] in 1 2];              / risk-reducing amend: only the kill switch and the throttle stop it
   if[count f; r:first f; :.ptr.out[0b;r 0;sum `long$2 xexp f[;0];r 1;r 2;h;u]];
   $[ev=`new;[o:`oid`c`s`sd`rem`px`live`rsv!(kk;ci;si;dd;qq;pp;1b;1b); .ptr.res[o;1]; `.ptr.O upsert o;
       `.ptr.RC set (select from .ptr.RC where t>tt-L`dupw),([] c:enlist ci; t:enlist tt; s:enlist si; sd:enlist dd; qt:enlist qq; px:enlist pp)];
@@ -176,11 +180,11 @@ system"l var.q";
 
 / ======================= runs =======================
 .ptr.run:{[L;cons] .ptr.reset[L;cons]; .ptr.E,'.ptr.on each .ptr.E}           / every event with its decision
-.ptr.R:.ptr.run[.ptr.LIM;1b];
-.ptr.reasons:{[R] .ptr.RS[til 14]!{[R;k] {[R;k;c] count select from R where ev=`new,rsn=k,cl=c}[R;k] each .ptr.CL}[R] each til 14}
-.ptr.evidence:{[R] select eid,t,cl,sym,ev,side,qty,px,reason:.ptr.RS rsn,val,lim,fails:{.ptr.RS where 14#reverse 0b vs x}'[msk] from R where ev in`new`amd,not ok}
+if[not @[value;`.ptr.live;0b]; .ptr.R:.ptr.run[.ptr.LIM;1b]];                     / the batch run; live processes skip it
+.ptr.reasons:{[R] .ptr.RS[til 15]!{[R;k] {[R;k;c] count select from R where ev=`new,rsn=k,cl=c}[R;k] each .ptr.CL}[R] each til 15}
+.ptr.evidence:{[R] select eid,t,cl,sym,ev,side,qty,px,reason:.ptr.RS rsn,val,lim,fails:{.ptr.RS where 15#reverse 0b vs x}'[msk] from R where ev in`new`amd,not ok}
 .ptr.pct:{[p;x] asc[x] -1+ceiling p*count x}                                   / nearest rank: numpy's inverted_cdf
-.ptr.util:{[R] select pos:max u[;0],gross:max u[;1],net:max u[;2],credit:max u[;3],factor:max u[;4] by cl from R where not null u[;0]}
+.ptr.util:{[R] select pos:max u[;0],gross:max u[;1],net:max u[;2],credit:max u[;3],factor:max u[;4],liquidity:max u[;5] by cl from R where not null u[;0]}
 .ptr.eod:{[] {[c] .ptr.euler (((.ptr.pos c)+.ptr.rb c)-.ptr.rs c)*.ptr.MID[;.ptr.SECS-1]} each til .ptr.NCL}
 
 / ======================= calibration: the collar alone, on every new order of the flow clients =======================

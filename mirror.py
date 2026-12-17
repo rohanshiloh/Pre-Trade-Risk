@@ -17,6 +17,7 @@ VOL = np.array([.25, .22, .45, .30, .55, .32, .28, .22])                     # a
 SECS = 3600; NS = 1_000_000_000; T = SECS*NS                                 # one hour of session, in nanoseconds
 SG = VOL/math.sqrt(252*23400)                                                # per-second vol
 HW = .0002                                                                   # half spread, 2bp
+ADV = np.array([5.5e7, 2.2e7, 2.5e8, 4.5e7, 9e7, 1.4e7, 2.8e7, 9e6])  # average daily volume, shares
 # two factors drive the names: market, and a style factor (growth long, value short), plus specific moves
 BETA = np.array([[1.1, .5], [1., .5], [1.6, 1.], [1.2, .7], [1.8, 1.], [1.25, .8], [1.05, .6], [.9, -1.]])
 FV = np.array([.15, .08])/math.sqrt(252*23400)                               # true factor vols, per second
@@ -112,7 +113,7 @@ def orders():
     E = {c: np.concatenate([b[c] for b in B]) for c in COLS}
     o = np.argsort(E['t'], kind='stable'); E = {c: v[o] for c, v in E.items()}
     E['t'] = np.minimum(E['t'], T - 1)                          # a follow-up past the close is stamped at the close
-    return E, dict(fat=w(fat)[0], bad=w(bad)[0], sweep=w(sw)[0], dup=w(du)[0], wash=w(wa)[0])
+    return E, dict(fat=w(fat)[0], bad=w(bad)[0], sweep=w(sw)[0], dup=w(du)[0], cross=w(wa)[0])
 E, INJ = orders(); NE = len(E['t'])
 EVN = np.array([EV[x] for x in E['ev']]); ISN = EVN == 'new'
 
@@ -127,9 +128,10 @@ LIM = dict(
     net=np.array([1.15e7, 4.2e6, 4.5e6, 1.2e7, 7e6, 5.5e8]),                     # signed, $
     cred=np.array([3.8e6, 3.3e6, 2.4e6, 2e6, 2.8e6, 3e7]),                      # open-order notional, $
     fact=np.array([2.38e5, 1.5e5, 1.14e5, 1.8e5, 1.3e5, 9e6]),                   # one-day sigma of B F B' + D, $
+    liq=np.array([.01, .01, .01, .01, .01, .4]),                              # days to liquidate at 10% of ADV
     rate=np.array([100, 50, 50, 50, 50, 50]),                                 # messages per trailing second
     dupw=NS, ratew=NS)
-RS = ['ok', 'kill', 'rate', 'qty', 'notional', 'collar', 'dup', 'wash', 'pos', 'gross', 'net', 'credit', 'factor', 'unknown']
+RS = ['ok', 'kill', 'rate', 'qty', 'notional', 'collar', 'dup', 'cross', 'pos', 'gross', 'net', 'credit', 'factor', 'liquidity', 'unknown']
 
 # ======================= the engine: one fold over the stream =======================
 def run(L=LIM, cons=True, upto=None):
@@ -139,7 +141,7 @@ def run(L=LIM, cons=True, upto=None):
     O = {}; K = {}                               # oid -> [cl, sym, side, rem, px, live, reserved]; K: killed
     msgs = [[] for _ in range(NCL)]; recent = [[] for _ in range(NCL)]; kill = np.zeros(NCL, bool)
     ok = np.zeros(n, bool); rsn = np.zeros(n, np.int64); msk = np.zeros(n, np.int64)
-    val = np.zeros(n); lim = np.zeros(n); HID = np.zeros(n); U = np.full((n, 5), np.nan); PP = np.zeros((n, NSY))
+    val = np.zeros(n); lim = np.zeros(n); HID = np.zeros(n); U = np.full((n, 6), np.nan); PP = np.zeros((n, NSY))
     def res(o, sg):
         c, s, sd, rem, px = o[0], o[1], o[2], o[3], o[4]
         if sd == 1: rb[c, s] += sg*rem
@@ -160,7 +162,8 @@ def run(L=LIM, cons=True, upto=None):
         elif ev == 'fil':
             if oid in K:                                # the venue filled it before the mass cancel landed
                 o = K[oid]; f = min(q, o[3]); pos[o[0], o[1]] += f*o[2]; o[3] -= f; ok[e] = True
-            elif oid not in O: rsn[e] = 13              # never reached the venue
+                if o[3] <= 0: del K[oid]                # done: nothing more can come for it
+            elif oid not in O: rsn[e] = 14              # never reached the venue
             else:
                 o = O[oid]; f = min(q, o[3]); pos[o[0], o[1]] += f*o[2]
                 if o[6]: res(o, -1)
@@ -171,14 +174,15 @@ def run(L=LIM, cons=True, upto=None):
                     del O[oid]
                 ok[e] = True
         elif ev == 'cxd':
-            if oid not in O: rsn[e] = 13
+            if oid in K: del K[oid]; ok[e] = True       # the mass cancel confirmed: forget it
+            elif oid not in O: rsn[e] = 14
             else:
                 o = O.pop(oid)
                 if o[6]: res(o, -1)
                 ok[e] = True
         elif ev == 'cxl':
             o = O.get(oid)
-            if o is None or not o[5]: rsn[e] = 13
+            if o is None or not o[5]: rsn[e] = 14
             else:
                 o[5] = False
                 if not cons: res(o, -1); o[6] = False   # optimistic: release on the request
@@ -193,13 +197,14 @@ def expo(c, s, sd, dq, dn, k, pos, rb, rs, rn):
     lb = ((pos[c, s] + rb[c, s]) + (dq if sd == 1 else 0.))*mid
     sh = -((pos[c, s] - rs[c, s]) - (dq if sd == -1 else 0.))*mid
     x = ((pos[c] + rb[c]) - rs[c])*mids; x[s] += sd*dn
-    return lb, sh, (np.abs(pos[c]) @ mids + rn[c]) + dn, abs(((pos[c] + rb[c]) - rs[c]) @ mids + sd*dn), rn[c] + dn, frisk(x)
+    dl = max((pos[c, s] + rb[c, s]) + (dq if sd == 1 else 0.), -((pos[c, s] - rs[c, s]) - (dq if sd == -1 else 0.)))/(.1*ADV[s])
+    return lb, sh, (np.abs(pos[c]) @ mids + rn[c]) + dn, abs(((pos[c] + rb[c]) - rs[c]) @ mids + sd*dn), rn[c] + dn, frisk(x), dl
 
 def check(e, t, c, s, sd, q, px, ev, oid, L, pos, rb, rs, rn, O, msgs, recent, kill, ok, rsn, msk, val, lim, HID, U, res):
     o = None
     if ev == 'amd':
         o = O.get(oid)
-        if o is None or not o[5]: rsn[e] = 13; return
+        if o is None or not o[5] or (o[0], o[1], o[2]) != (c, s, sd): rsn[e] = 14; return   # an amend must match its order
         dq = q - o[3]; dn = (q*px) - (o[3]*o[4])
     else: dq = q; dn = q*px
     k = t//NS; f = []
@@ -208,20 +213,20 @@ def check(e, t, c, s, sd, q, px, ev, oid, L, pos, rb, rs, rn, O, msgs, recent, k
     if q > L['maxq'][c]: f.append((3, q, L['maxq'][c]))
     if q*px > L['maxn'][c]: f.append((4, q*px, L['maxn'][c]))
     dv = abs(-1 + px/MID[s, k])
-    if dv > L['coll'][s]: f.append((5, dv, L['coll'][s]))
+    if not np.isfinite(dv) or dv > L['coll'][s]: f.append((5, dv, L['coll'][s]))   # no valid reference price: fail closed
     if ev == 'new' and any(r[0] > t - L['dupw'] and r[1] == s and r[2] == sd and r[3] == q and r[4] == px for r in recent[c]):
         f.append((6, 1., 0.))
     HID[e] = sum(w[3]*w[4] for w in O.values() if w[0] == c and not w[6])   # working at the venue, not reserved
     for k_, w in O.items():
         if k_ != oid and w[0] == c and w[1] == s and w[5] and w[2] == -sd and (px >= w[4] if sd == 1 else px <= w[4]):
             f.append((7, w[4], px)); break
-    lb, sh, gr, nt, cr, fr = expo(c, s, sd, dq, dn, k, pos, rb, rs, rn)
+    lb, sh, gr, nt, cr, fr, dl = expo(c, s, sd, dq, dn, k, pos, rb, rs, rn)
     if lb > L['posl'][c]: f.append((8, lb, L['posl'][c]))
     elif sh > L['poss'][c]: f.append((8, sh, L['poss'][c]))
-    for j, (x, l) in enumerate(((gr, L['gross'][c]), (nt, L['net'][c]), (cr, L['cred'][c]), (fr, L['fact'][c]))):
+    for j, (x, l) in enumerate(((gr, L['gross'][c]), (nt, L['net'][c]), (cr, L['cred'][c]), (fr, L['fact'][c]), (dl, L['liq'][c]))):
         if x > l: f.append((9 + j, x, l))
-    U[e] = max(lb/L['posl'][c], sh/L['poss'][c]), gr/L['gross'][c], nt/L['net'][c], cr/L['cred'][c], fr/L['fact'][c]
-    if ev == 'amd' and q <= o[3] and px == o[4]: f = [x for x in f if x[0] == 1]   # risk-reducing: only the kill stops it
+    U[e] = max(lb/L['posl'][c], sh/L['poss'][c]), gr/L['gross'][c], nt/L['net'][c], cr/L['cred'][c], fr/L['fact'][c], dl/L['liq'][c]
+    if ev == 'amd' and q <= o[3] and px == o[4]: f = [x for x in f if x[0] in (1, 2)]   # risk-reducing: only kill and throttle stop it
     if f:
         rsn[e], val[e], lim[e] = f[0]
         for x in f: msk[e] |= 1 << x[0]
@@ -235,7 +240,7 @@ def check(e, t, c, s, sd, q, px, ev, oid, L, pos, rb, rs, rn, O, msgs, recent, k
 
 # ======================= results: every number in the paper =======================
 def reasons(R):
-    return {RS[k]: [int(((R['rsn'] == k) & ISN & (E['cl'] == c)).sum()) for c in range(NCL)] for k in range(14)}
+    return {RS[k]: [int(((R['rsn'] == k) & ISN & (E['cl'] == c)).sum()) for c in range(NCL)] for k in range(15)}
 def hourvol(st=60):
     r = np.diff(np.log(MID[:, ::st]), axis=1); return r.std(1)*math.sqrt(3600/st)
 def collar_sweep():
@@ -256,13 +261,13 @@ def util(R):
     out = {}
     for c in range(NCL):
         m = (E['cl'] == c) & R['ok'] & ~np.isnan(R['U'][:, 0]); mi = E['t'][m]//(60*NS); Uc = R['U'][m]
-        out[CL[c]] = [[round(float(np.max(Uc[mi == k, j])), 4) if (mi == k).any() else None for k in range(60)] for j in range(5)]
+        out[CL[c]] = [[round(float(np.max(Uc[mi == k, j])), 4) if (mi == k).any() else None for k in range(60)] for j in range(6)]
     return out
 def evidence(R):
     i = np.where(~R['ok'] & np.isin(EVN, ['new', 'amd']))[0]
     return [dict(eid=int(e), t=int(E['t'][e]), cl=CL[E['cl'][e]], sym=SYM[E['sym'][e]], ev=EVN[e], side=int(E['side'][e]),
                  qty=float(E['qty'][e]), px=float(E['px'][e]), reason=RS[R['rsn'][e]], val=float(R['val'][e]),
-                 lim=float(R['lim'][e]), all=[RS[k] for k in range(1, 13) if R['msk'][e] >> k & 1]) for e in i]
+                 lim=float(R['lim'][e]), all=[RS[k] for k in range(1, 14) if R['msk'][e] >> k & 1]) for e in i]
 def race():
     A, _ = run(cons=True); B, _ = run(cons=False)
     return dict(diff=int((A['ok'] != B['ok']).sum()), hidmax=[float(B['H'][E['cl'] == c].max()) for c in range(NCL)],
@@ -286,18 +291,18 @@ def port(R):
     snap = np.searchsorted(E['t'], OT, side='right') - 1                     # the gated book at each snapshot
     W = R['PP'][snap]*MID[:, OT//NS].T/NAV
     return dict(t=((OT - T0)/NS).tolist(), h0=OH0.round(5).tolist(), h=OH.round(5).tolist(), gated=W.round(5).tolist(),
-                n=len(ip), rej=np.bincount(R['rsn'][ip], minlength=14).tolist(),
+                n=len(ip), rej=np.bincount(R['rsn'][ip], minlength=15).tolist(),
                 rejsym=[int(((R['rsn'][ip] > 0) & (E['sym'][ip] == s)).sum()) for s in range(NSY)])
 
 if __name__ == '__main__':
     R, S = run()
     out = dict(NE=NE, NN=int(ISN.sum()), counts={v: int((EVN == v).sum()) for v in EV}, reasons=reasons(R),
-               amdrej={RS[k]: int(((R['rsn'] == k) & (EVN == 'amd')).sum()) for k in range(14)},
+               amdrej={RS[k]: int(((R['rsn'] == k) & (EVN == 'amd')).sum()) for k in range(15)},
                ok_new=int((R['ok'] & ISN).sum()), inj={k: len(v) for k, v in INJ.items()},
-               injcaught={k: np.bincount(R['rsn'][np.isin(E['oid'], v) & ISN], minlength=14).tolist() for k, v in INJ.items()},
-               dupcopies=np.bincount(R['rsn'][np.isin(E['oid'], N + INJ['dup'])], minlength=14).tolist(),
-               washcopies=np.bincount(R['rsn'][np.isin(E['oid'], 2*N + INJ['wash'])], minlength=14).tolist(),
-               burst=np.bincount(R['rsn'][(E['oid'] >= 3*N) & (E['oid'] < 4*N) & ISN], minlength=14).tolist(),
+               injcaught={k: np.bincount(R['rsn'][np.isin(E['oid'], v) & ISN], minlength=15).tolist() for k, v in INJ.items()},
+               dupcopies=np.bincount(R['rsn'][np.isin(E['oid'], N + INJ['dup'])], minlength=15).tolist(),
+               washcopies=np.bincount(R['rsn'][np.isin(E['oid'], 2*N + INJ['cross'])], minlength=15).tolist(),
+               burst=np.bincount(R['rsn'][(E['oid'] >= 3*N) & (E['oid'] < 4*N) & ISN], minlength=15).tolist(),
                pos=S['pos'].tolist(), nopen=len(S['O']), collar=collar_sweep(), rate=rate_series(), util=util(R),
                evidence=evidence(R), model=dict(F=FH.tolist(), D=DH.tolist(), Ftrue=(np.diag(FV*FV)*23400).tolist(),
                Dtrue=(SV*SV*23400).tolist(), B=BETA.tolist(), vol=np.sqrt(np.diag(SIG)).tolist()),

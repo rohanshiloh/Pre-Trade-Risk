@@ -1,0 +1,42 @@
+---
+# Warp launch configuration: the pre-trade gate, live, one process per tab.
+# Install: cp warp.yaml ~/.warp/launch_configurations/pre-trade-risk.yaml
+# Run:     Command Palette → "Launch Configuration" → pre-trade-risk
+# The printf sets the terminal title; the sleeps let each process start after the one it connects to.
+#   blue = feed → tickerplant   green = store   magenta = the gate   yellow = you
+name: pre-trade-risk
+windows:
+  - tabs:
+      - title: TP 5020
+        color: blue
+        layout:
+          cwd: ~/Code/pre-trade-risk
+          commands:
+            - exec: printf "\033]0;TP 5020\007"; q tick.q sym ./log -p 5020
+      - title: RDB 5021
+        color: green
+        layout:
+          cwd: ~/Code/pre-trade-risk
+          commands:
+            - exec: printf "\033]0;RDB 5021\007"; sleep 1 && q tick/r.q :5020 -p 5021
+      - title: RISK 5022
+        color: magenta
+        layout:
+          cwd: ~/Code/pre-trade-risk
+          commands:
+            - exec: printf "\033]0;RISK 5022\007"; sleep 1 && q risk.q :5020 -p 5022
+      - title: FEED
+        color: blue
+        layout:
+          cwd: ~/Code/pre-trade-risk
+          commands:
+            # -speed 30 plays the hour in two minutes; -speed 1 in real time
+            - exec: printf "\033]0;FEED\007"; sleep 4 && q feed.q :5020 -speed 30
+      - title: CTRL
+        color: yellow
+        layout:
+          cwd: ~/Code/pre-trade-risk
+          commands:
+            - exec: printf "\033]0;CTRL\007"; sleep 5 && q mon.q
+    active_tab_index: 4
+active_window_index: 0

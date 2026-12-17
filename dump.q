@@ -14,7 +14,7 @@ R:.ptr.R; RN:R where R[`ev]=`new; RS:.ptr.reasons R;
 .t.run["stream: in time order, eids unique";{$[(all 0<=1_deltas .ptr.E`t)&(count distinct .ptr.E`eid)=count .ptr.E;0f;1f]};0];
 .t.run["stream: event counts by type";{.t.v[(count each group .ptr.E`ev)`new`amd`cxl`cxd`fil`kil`unk;9752 883 3532 3290 7251 1 1]};0];
 .t.run["aj: the asof NBBO is the second's quote";{n:select from .ptr.EQ where not null sym; .t.v[n`bid;.ptr.BID ./: (.ptr.SYM?n`sym),'n[`t] div .ptr.NS]};0];
-.t.run["injected: 24 fat, 34 bad, 174 sweeps, 58 dups, 35 wash";{.t.v[count each .ptr.INJ;24 34 174 58 35]};0];
+.t.run["injected: 24 fat, 34 bad, 174 sweeps, 58 dups, 35 cross";{.t.v[count each .ptr.INJ;24 34 174 58 35]};0];
 .t.run["PORT: 3,259 orders from the optimiser's h0";{abs 3259-count select from RN where cl=`PORT};0];
 .t.run["PORT: opens on the first h0, AAPL shares";{abs .ptr.POS0[5;0]-349732};0];
 
@@ -29,22 +29,24 @@ R:.ptr.R; RN:R where R[`ev]=`new; RS:.ptr.reasons R;
 .t.run["Euler: factor^2 + specific^2 = sigma^2";{e:.ptr.eod[] 5; abs[((e[`factor] xexp 2)+e[`specific] xexp 2)-e[`total] xexp 2]%e[`total] xexp 2};1e-9];
 
 / ---- the decisions, reason by reason, client by client
-.t.run["accepted: 8,692 new orders";{abs 8692-sum RN`ok};0];
-{[k;v] .t.run["reasons: ",(string k),", per client";{[k;v;x] .t.v[RS k;v]}[k;v];0]}'[`ok`kill`rate`qty`notional`collar`dup`wash`pos`gross`net`credit`factor;
-  (1765 1119 813 801 1056 3138;0 0 0 0 93 0;303 0 0 0 0 0;9 6 1 2 3 0;2 0 0 60 1 0;13 8 3 5 5 0;12 14 10 4 11 0;
-   61 28 15 21 26 0;24 4 18 6 15 116;0 0 0 3 1 0;0 14 12 0 0 0;40 22 17 22 18 0;0 0 0 7 0 5)];
-.t.run["amends: 788 pass, 68 to orders already gone";{.t.v[(count select from R where ev=`amd,ok;count select from R where ev=`amd,rsn=13);788 68]};0];
+.t.run["accepted: 8,646 new orders";{abs 8646-sum RN`ok};0];
+{[k;v] .t.run["reasons: ",(string k),", per client";{[k;v;x] .t.v[RS k;v]}[k;v];0]}'[`ok`kill`rate`qty`notional`collar`dup`cross`pos`gross`net`credit`factor`liquidity;
+  (1756 1114 811 808 1037 3120;0 0 0 0 93 0;303 0 0 0 0 0;9 6 1 2 3 0;2 0 0 60 1 0;13 8 3 5 5 0;12 14 10 4 10 0;
+   61 28 15 19 26 0;24 3 18 0 11 115;0 0 0 0 0 0;0 13 12 0 0 0;39 21 17 20 19 0;0 0 0 3 0 9;10 8 2 10 24 15)];
+.t.run["amends: 784 pass, 71 to orders already gone";{.t.v[(count select from R where ev=`amd,ok;count select from R where ev=`amd,rsn=14);784 71]};0];
 .t.run["burst: 93 pass, 300 throttled, 5 pos, 2 credit";{b:select from RN where oid within 18000 18399; .t.v[(count each group b`rsn)0 2 8 11;93 300 5 2]};0];
-.t.run["PORT: MSFT oversold 98 times, META over 30% 18";{p:select from RN where cl=`PORT,rsn=8; .t.v[(count each group p`sym)`MSFT`META;98 18]};0];
+.t.run["PORT: MSFT oversold 98 times, META over 30% 17";{p:select from RN where cl=`PORT,rsn=8; .t.v[(count each group p`sym)`MSFT`META;98 17]};0];
+.t.run["PORT: JPM held under 0.4 days of 10% ADV, 15 refused";{p:select from RN where cl=`PORT,rsn=13; $[all p[`sym]=`JPM;abs 15-count p;1f]};0];
 .t.run["kill: no PROP order passes in its window";{count select from RN where cl=`PROP,t within 2400 2700*.ptr.NS,ok};0];
 .t.run["evidence: the first refusal is RETL's META, notional";{e:first .ptr.evidence R; $[(e[`eid]=11)&(e[`reason]=`notional)&e[`cl]=`RETL;abs e[`val]-905670;1f]};1e-6];
 .t.run["utilisation: no accepted order above 100%";{0f|max -1+raze exec u from R where ok,not null u[;0]};0];
-.t.run["state: final positions, as the mirror";{.t.v[raze .ptr.pos;raze (-3400 -1600 -27000 1800 12800 9400 7400 -19200f;
-  -5000 8200 -13800 -10200 10000 -9000 6200 10400f;4200 5200 -3000 13200 5000 -4000 2600 -4600f;
-  -16800 -600 600 5800 -8000 -4400 -5800 -4200f;6600 1200 11800 8400 -3200 -7200 -9600 -17800f;
-  101358 405 511859 466557 208688 297253 394597 245824f)]};0];
+.t.run["state: final positions, as the mirror";{.t.v[raze .ptr.pos;raze (-3400 -1600 -27000 1800 12800 9400 7400 -8600f;
+  -5000 8200 -13800 -10200 10000 -9000 6200 7000f;4200 5200 -3000 13200 5000 -4000 2600 -3600f;
+  -16200 -800 1200 3200 -8000 -4400 -5800 -2200f;6600 2000 11800 8400 -3200 -6600 -9600 -6600f;
+  101358 405 511859 465360 217321 297454 394597 218662f)]};0];
 .t.run["state: reserved = open orders, client by client";{o:select v:sum rem*px by c from .ptr.O where rsv; .t.v[.ptr.rn;0f^o[([] c:til 6)]`v]};1e-6];
-.t.run["sigma at the close, PORT, as the mirror";{abs[((.ptr.eod[] 5)`total)-8195265.938863984]%8195265.938863984};1e-9];
+.t.run["sigma at the close, PORT, as the mirror";{abs[((.ptr.eod[] 5)`total)-8208134.846632567]%8208134.846632567};1e-9];
+.t.run["kill: every parked order resolved by the close";{count .ptr.K};0];
 
 / ---- the race: release on the request, or on the confirm
 .t.run["conservative: nothing working goes unreserved";{max R`hid};0];

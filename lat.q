@@ -22,7 +22,7 @@ a:.z.n; do[100000; .ptr.dvar[x;1;1e6]]; inc:("j"$.z.n-a)%100000;
 R:`checked`all`byev`stateless`factor`n`version!(
   `p50`p90`p99`p999`max`jitter!(.ptr.pct[pq;chk`ns],(max chk`ns),(.ptr.pct[.999;chk`ns])-.ptr.pct[.5;chk`ns]);
   `p50`p90`p99`p999`max!(.ptr.pct[pq;L`ns],max L`ns);
-  (string key byev)!value byev;
+  byev;
   `perorder`batch!(per;bat);
   `full`incremental!(full;inc);
   count L; .z.K);
