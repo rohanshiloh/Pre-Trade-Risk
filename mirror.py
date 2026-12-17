@@ -155,14 +155,18 @@ def run(L=LIM, cons=True, upto=None):
         if ev == 'kil':
             kill[c] = True; ok[e] = True
             for k_ in [k_ for k_, o in O.items() if o[0] == c]:
-                o = O.pop(k_)
-                if o[6]: res(o, -1)
-                o[6] = False; K[k_] = o
+                o = O.pop(k_); o[5] = False; K[k_] = o  # parked, still reserved: it can fill until the venue confirms
         elif ev == 'unk': kill[c] = False; ok[e] = True
         elif ev == 'fil':
             if oid in K:                                # the venue filled it before the mass cancel landed
-                o = K[oid]; f = min(q, o[3]); pos[o[0], o[1]] += f*o[2]; o[3] -= f; ok[e] = True
-                if o[3] <= 0: del K[oid]                # done: nothing more can come for it
+                o = K[oid]; f = min(q, o[3]); pos[o[0], o[1]] += f*o[2]
+                if o[6]: res(o, -1)
+                o[3] -= f
+                if o[6]: res(o, 1)
+                if o[3] <= 0:                           # done: release, and forget it
+                    if o[6]: res(o, -1)
+                    del K[oid]
+                ok[e] = True
             elif oid not in O: rsn[e] = 14              # never reached the venue
             else:
                 o = O[oid]; f = min(q, o[3]); pos[o[0], o[1]] += f*o[2]
@@ -174,7 +178,10 @@ def run(L=LIM, cons=True, upto=None):
                     del O[oid]
                 ok[e] = True
         elif ev == 'cxd':
-            if oid in K: del K[oid]; ok[e] = True       # the mass cancel confirmed: forget it
+            if oid in K:                                # the mass cancel confirmed: release, and forget it
+                o = K.pop(oid)
+                if o[6]: res(o, -1)
+                ok[e] = True
             elif oid not in O: rsn[e] = 14
             else:
                 o = O.pop(oid)

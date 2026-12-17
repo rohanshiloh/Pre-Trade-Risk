@@ -47,6 +47,8 @@ R:.ptr.R; RN:R where R[`ev]=`new; RS:.ptr.reasons R;
 .t.run["state: reserved = open orders, client by client";{o:select v:sum rem*px by c from .ptr.O where rsv; .t.v[.ptr.rn;0f^o[([] c:til 6)]`v]};1e-6];
 .t.run["sigma at the close, PORT, as the mirror";{abs[((.ptr.eod[] 5)`total)-8208134.846632567]%8208134.846632567};1e-9];
 .t.run["kill: every parked order resolved by the close";{count .ptr.K};0];
+.t.run["kill: parked orders stay reserved, $736,888 at the kill";{i:first exec eid from .ptr.E where ev=`kil; .ptr.reset[.ptr.LIM;1b];
+  .ptr.on each (1+i)#.ptr.E; r:.ptr.rn 4; p:exec sum rem*px from .ptr.K where c=4; .ptr.R::.ptr.run[.ptr.LIM;1b]; abs[r-p]+abs r-736888};1e-6];
 
 / ---- the race: release on the request, or on the confirm
 .t.run["conservative: nothing working goes unreserved";{max R`hid};0];

@@ -18,7 +18,7 @@ VaR is a quantile of yesterday's P&L, and xVA an expectation over every future d
 |---|---|
 | `index.html` | The paper |
 | `ptr.q` | The engine: market, stream, risk model, checks, operations |
-| `dump.q` | 52 tests, PASS or FAIL |
+| `dump.q` | 53 tests, PASS or FAIL |
 | `lat.q` | Latency per event and per check; writes `lat.json`, which the paper reads |
 | `mirror.py` | `ptr.q` in NumPy, line for line: every number in the paper. Writes `res.json` |
 | `ptr_check.py` | q against the mirror and NumPy, event by event, through PyKX |
@@ -61,7 +61,7 @@ In `mon.q`: `rej[]`, `ev 10`, `util[]`, `` book`PORT ``, `` sigma`PORT ``, `` ki
 
 ## Status
 
-`mirror.py` runs, and every number in the paper comes from it. `q dump.q` passes all 52 tests on KDB-X 5.0: q agrees with the mirror to 1e-15 or better. `q lat.q` measures about 18 µs per checked order (p99.9 26 µs) on an M-series MacBook Pro.
+`mirror.py` runs, and every number in the paper comes from it. `q dump.q` passes all 53 tests on KDB-X 5.0: q agrees with the mirror to 1e-15 or better. The latency table fills in once `lat.json` is committed.
 
 ## Related
 

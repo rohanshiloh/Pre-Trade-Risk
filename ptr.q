@@ -130,18 +130,20 @@ system"l var.q";
     ev=`cxd;.ptr.oncxd kk;
     ev=`cxl;.ptr.oncxl kk;
     .ptr.check e]}
-.ptr.onkil:{[ci] @[`.ptr.kill;ci;:;1b]; ko:select from .ptr.O where c=ci;     / the mass cancel: release, and park the orders
-  {if[x`rsv; .ptr.res[x;-1]]} each 0!ko; `.ptr.K set .ptr.K,update rsv:0b from ko;
+.ptr.onkil:{[ci] @[`.ptr.kill;ci;:;1b];                                        / the mass cancel: park the orders, still reserved,
+  `.ptr.K set .ptr.K,update live:0b from select from .ptr.O where c=ci;          / since they can fill until the venue confirms
   `.ptr.O set delete from .ptr.O where c=ci; .ptr.pass}
 .ptr.onfil:{[kk;qq] o:.ptr.row[.ptr.K;kk];
   if[not null o`c; f:qq&o`rem; .[`.ptr.pos;(o`c;o`s);+;f*o`sd];               / the venue filled it before the mass cancel landed
-    o[`rem]-:f; $[0>=o`rem;`.ptr.K set delete from .ptr.K where oid=kk;`.ptr.K upsert o]; :.ptr.pass];   / done: forget it
+    if[o`rsv; .ptr.res[o;-1]]; o[`rem]-:f; if[o`rsv; .ptr.res[o;1]];
+    $[0>=o`rem;[if[o`rsv; .ptr.res[o;-1]]; `.ptr.K set delete from .ptr.K where oid=kk];`.ptr.K upsert o]; :.ptr.pass];   / done: release, forget
   o:.ptr.row[.ptr.O;kk]; if[null o`c; :.ptr.unk];                              / never reached the venue
   f:qq&o`rem; .[`.ptr.pos;(o`c;o`s);+;f*o`sd];
   if[o`rsv; .ptr.res[o;-1]]; o[`rem]-:f; if[o`rsv; .ptr.res[o;1]];
   $[0>=o`rem;[if[o`rsv; .ptr.res[o;-1]]; `.ptr.O set delete from .ptr.O where oid=kk];`.ptr.O upsert o];
   .ptr.pass}
-.ptr.oncxd:{[kk] if[not null .ptr.row[.ptr.K;kk]`c; `.ptr.K set delete from .ptr.K where oid=kk; :.ptr.pass];   / the mass cancel confirmed
+.ptr.oncxd:{[kk] o:.ptr.row[.ptr.K;kk];                                        / the mass cancel confirmed: release, forget
+  if[not null o`c; if[o`rsv; .ptr.res[o;-1]]; `.ptr.K set delete from .ptr.K where oid=kk; :.ptr.pass];
   o:.ptr.row[.ptr.O;kk]; if[null o`c; :.ptr.unk];
   if[o`rsv; .ptr.res[o;-1]]; `.ptr.O set delete from .ptr.O where oid=kk; .ptr.pass}
 .ptr.oncxl:{[kk] o:.ptr.row[.ptr.O;kk]; if[(null o`c)|not o`live; :.ptr.unk];
