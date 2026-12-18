@@ -16,6 +16,8 @@ system"l var.q";
 .ptr.FV:.15 .08%sqrt 252*23400;                                                / true factor vols, per second
 .ptr.SV:sqrt (.ptr.SG*.ptr.SG)-(.ptr.B*.ptr.B) mmu .ptr.FV*.ptr.FV;           / specific vols: total vol is VOL
 .ptr.tick:{.01*floor .5+100*x};                                                / round to the cent
+/ mkt: one normal per factor and per name each second (Park-Miller, seed 5); a name's return is B f + specific;
+/ mids compound from P0, and bid and ask sit a half-spread either side, rounded outwards to the cent
 .ptr.mkt:{[] Z:.ptr.SECS cut .var.z[5;(2+.ptr.NSY)*.ptr.SECS];
   r:(.ptr.B mmu .ptr.FV*Z 0 1)+.ptr.SV*Z 2+til .ptr.NSY; m:.ptr.P0*exp sums each r;
   b:.01*floor (100*m)*1-.ptr.HW; a:.01*ceiling (100*m)*1+.ptr.HW; (b;a;(b+a)%2)}
@@ -42,6 +44,7 @@ system"l var.q";
 .ptr.CL:`ALGO`HFND`PENS`RETL`PROP`PORT; .ptr.NCL:6; .ptr.CW:.3 .5 .65 .8; .ptr.N:6000;
 .ptr.NAV:5e8; .ptr.T0:600*.ptr.NS;                                              / PORT: the optimiser's book, from ten minutes in
 .ptr.EV:`new`amd`cxl`cxd`fil`kil`unk;
+/ blk: a block of events as a table; an atom argument is stretched to the longest list
 .ptr.blk:{[tt;c;s;d;q;p;e;o] n:max count each (tt;c;s;d;q;p;o);
   ([] t:n#tt; cl:n#.ptr.CL c; sym:n#.ptr.SYM s; side:n#d; qty:n#"f"$q; px:n#"f"$p; ev:n#e; oid:n#o)}
 / the optimiser's live run: h0 (held) and h (target), eight rows a snapshot, names in .ptr.SYM order
@@ -55,6 +58,9 @@ system"l var.q";
   o:(4*.ptr.N)+til count i;
   (.ptr.blk[t i;5;s i;sd i;q i;px i;`new;o]; .ptr.blk[(.ptr.OT 1+k i)-1000000;5;s i;sd i;q i;px i;`fil;o])}
 .ptr.POS0:@[(.ptr.NCL;.ptr.NSY)#0f;5;:;"f"$floor .5+((first .ptr.OH0)*.ptr.NAV)%.ptr.MID[;.ptr.T0 div .ptr.NS]];   / PORT opens on the first h0
+/ draws: twelve uniforms per order (seed 17). U0 time, U1 client, U2 name, U3 side, U4 size, U5 passive offset,
+/ U6 its fate (fill, two partials, cancel, amend), U7 delay, U8 late fill and amended size, U9 amended price,
+/ U10 the injected faults (fat finger, bad price, duplicate, self-cross), U11 a sweep and the bad price's distance
 .ptr.draws:{[] U:.ptr.N cut .var.u[17;12*.ptr.N];                              / twelve uniforms per order
   D:`t`cl`sy`sd!(floor U[0]*.ptr.T;"j"$sum U[1]>/:.ptr.CW;floor U[2]*.ptr.NSY;?[U[3]<.5;1;-1]);
   D[`fat]:U[10]<.004; D[`bad]:(U[10]>=.004)&U[10]<.01; D[`sw]:(not D`bad)&U[11]<.03;
@@ -66,6 +72,8 @@ system"l var.q";
   D[`f1]:U[6]<.25; D[`f2]:(U[6]>=.25)&U[6]<.4; D[`cx]:((U[6]>=.4)&U[6]<.7)|U[6]>=.85; D[`am]:(U[6]>=.7)&U[6]<.85;
   D[`late]:D[`cx]&U[8]<.1; D[`aq]:200f*1+floor U[8]*10; D[`apx]:.ptr.tick D[`px]*1+(D[`sd]*U[9]-.5)*.002;
   D[`af]:D[`am]&U[9]<.5; D}
+/ gen: the stream. Each order's fate adds its follow-ups (fills, cancels and confirms, amends), then the injected
+/ duplicates and crosses, ALGO's burst, PORT's orders from the optimiser, and PROP's kill and unkill; sorted by time
 .ptr.gen:{[] D:.ptr.draws[]; N:.ptr.N; NS:.ptr.NS; d:D`d;
   X:([] t:D`t; cl:.ptr.CL D`cl; sym:.ptr.SYM D`sy; side:D`sd; qty:D`q; px:D`px; ev:N#`new; oid:til N);   / the originals
   A:update qty:D`aq,px:D`apx from X;                                            / the same orders, as amended
@@ -110,7 +118,11 @@ system"l var.q";
   1000000000;1000000000)                                                       / duplicate and throttle windows, ns
 
 / ======================= state: positions, reservations, open orders =======================
+/ an open order, keyed on oid: client, name, side, shares remaining, price; live until a cancel is requested,
+/ rsv while its exposure is reserved (under the optimistic policy a cancel request releases it)
 .ptr.OS:([oid:`long$()] c:`long$(); s:`long$(); sd:`long$(); rem:`float$(); px:`float$(); live:`boolean$(); rsv:`boolean$());
+/ reset: a clean state for a run. pos positions in shares; rb and rs reserved buy and sell shares; rn reserved $;
+/ O open orders; K orders parked by the kill switch; M message times per client (the throttle); RC recent orders (dups)
 .ptr.reset:{[L;cons] `.ptr.L set L; `.ptr.cons set cons; z:(.ptr.NCL;.ptr.NSY)#0f;
   `.ptr.pos set .ptr.POS0; `.ptr.rb set z; `.ptr.rs set z; `.ptr.rn set .ptr.NCL#0f;
   `.ptr.O set .ptr.OS; `.ptr.K set .ptr.OS; `.ptr.kill set .ptr.NCL#0b;
@@ -120,8 +132,11 @@ system"l var.q";
   @[`.ptr.rn;o`c;+;sg*(o`rem)*o`px];}                                          / sg 1 reserves, -1 releases
 
 / ======================= the engine: one handler per event =======================
+/ every handler answers with one row: accepted, the first reason, a bit mask of every failure, the first failure's
+/ value and limit, $ working but not reserved, and the utilisation of each book limit
 .ptr.out:{[ok;r;m;v;l;h;u] `ok`rsn`msk`val`lim`hid`u!(ok;r;m;"f"$v;"f"$l;"f"$h;u)}
 .ptr.pass:.ptr.out[1b;0;0;0;0;0;6#0n]; .ptr.unk:.ptr.out[0b;14;0;0;0;0;6#0n];
+/ on: one event in, one decision out. new and amd go through the checks; fills, cancels and the kill switch move state
 .ptr.on:{[e] tt:e`t; ci:.ptr.CL?e`cl; ev:e`ev; kk:e`oid;
   if[ev in`new`amd`cxl; @[`.ptr.M;ci;{[x;y;t] (x where x>y),t}[;tt-.ptr.L`ratew;tt]]];
   $[ev=`kil;.ptr.onkil ci;
@@ -160,31 +175,32 @@ system"l var.q";
 .ptr.check:{[e] tt:e`t; ci:.ptr.CL?e`cl; si:.ptr.SYM?e`sym; dd:e`side; qq:e`qty; pp:e`px; ev:e`ev; kk:e`oid; L:.ptr.L; o:();
   if[ev=`amd; o:.ptr.row[.ptr.O;kk]; if[(null o`c)|(not o`live)|not (o`c`s`sd)~(ci;si;dd); :.ptr.unk]];   / an amend must match its order
   dq:$[ev=`amd;qq-o`rem;qq]; dn:$[ev=`amd;(qq*pp)-(o`rem)*o`px;qq*pp]; f:();
-  if[.ptr.kill ci; f,:enlist(1;1f;0f)];
-  if[(n:count .ptr.M ci)>L[`rate] ci; f,:enlist(2;n;L[`rate] ci)];
-  if[qq>L[`maxq] ci; f,:enlist(3;qq;L[`maxq] ci)];
-  if[(qq*pp)>L[`maxn] ci; f,:enlist(4;qq*pp;L[`maxn] ci)];
+  if[.ptr.kill ci; f,:enlist(1;1f;0f)];   / 1 kill: the client is switched off
+  if[(n:count .ptr.M ci)>L[`rate] ci; f,:enlist(2;n;L[`rate] ci)];   / 2 rate: messages in the trailing second
+  if[qq>L[`maxq] ci; f,:enlist(3;qq;L[`maxq] ci)];   / 3 qty: shares in one order
+  if[(qq*pp)>L[`maxn] ci; f,:enlist(4;qq*pp;L[`maxn] ci)];   / 4 notional: dollars in one order
   if[(null dv)|(dv:abs -1+pp%.ptr.MID[si;tt div .ptr.NS])>L[`coll] si; f,:enlist(5;dv;L[`coll] si)];   / no valid reference price: fail closed
   if[ev=`new; if[count select from .ptr.RC where c=ci,t>tt-L`dupw,s=si,sd=dd,qt=qq,px=pp; f,:enlist(6;1f;0f)]];
   h:exec sum rem*px from .ptr.O where c=ci,not rsv;                            / working at the venue, not reserved
   w:select from (0!.ptr.O) where oid<>kk,c=ci,s=si,live,sd=neg dd,0<=dd*pp-px;   / crosses: buy at or above, sell at or below
-  if[count w; f,:enlist(7;first w`px;pp)];
-  x:.ptr.expo[ci;si;dd;dq;dn;tt div .ptr.NS]; lm:L[`gross`net`cred`fact`liq][;ci];
-  $[x[0]>L[`posl] ci;f,:enlist(8;x 0;L[`posl] ci);x[1]>L[`poss] ci;f,:enlist(8;x 1;L[`poss] ci);::];
-  f,:raze {[x;lm;j] $[x[j]>lm j;enlist(9+j;x j;lm j);()]}[2_x;lm] each til 5;
-  u:((x[0]%L[`posl] ci)|x[1]%L[`poss] ci),(2_x)%lm;
+  if[count w; f,:enlist(7;first w`px;pp)];   / 7 cross: it would trade against the client's own order
+  x:.ptr.expo[ci;si;dd;dq;dn;tt div .ptr.NS]; lm:L[`gross`net`cred`fact`liq][;ci];   / the book as if the order filled
+  $[x[0]>L[`posl] ci;f,:enlist(8;x 0;L[`posl] ci);x[1]>L[`poss] ci;f,:enlist(8;x 1;L[`poss] ci);::];   / 8 pos: long or short $ in the name
+  f,:raze {[x;lm;j] $[x[j]>lm j;enlist(9+j;x j;lm j);()]}[2_x;lm] each til 5;   / 9 to 13: gross, net, credit, factor, liquidity
+  u:((x[0]%L[`posl] ci)|x[1]%L[`poss] ci),(2_x)%lm;   / utilisation of each limit, for the dashboard
   s0:.ptr.frisk (((.ptr.pos ci)+.ptr.rb ci)-.ptr.rs ci)*.ptr.MID[;tt div .ptr.NS];   / the book's sigma without the order
   f:f where not (f[;0]=12)&x[5]<s0;                                            / trading down: an order that lowers sigma passes the factor limit
   if[$[ev=`amd;(qq<=o`rem)&pp=o`px;0b]; f:f where f[;0] in 1 2];              / risk-reducing amend: only the kill switch and the throttle stop it
-  if[count f; r:first f; :.ptr.out[0b;r 0;sum `long$2 xexp f[;0];r 1;r 2;h;u]];
-  $[ev=`new;[o:`oid`c`s`sd`rem`px`live`rsv!(kk;ci;si;dd;qq;pp;1b;1b); .ptr.res[o;1]; `.ptr.O upsert o;
+  if[count f; r:first f; :.ptr.out[0b;r 0;sum `long$2 xexp f[;0];r 1;r 2;h;u]];   / refused: nothing is reserved
+  $[ev=`new;[o:`oid`c`s`sd`rem`px`live`rsv!(kk;ci;si;dd;qq;pp;1b;1b); .ptr.res[o;1]; `.ptr.O upsert o;   / accepted: a new order reserves and opens
       `.ptr.RC set (select from .ptr.RC where t>tt-L`dupw),([] c:enlist ci; t:enlist tt; s:enlist si; sd:enlist dd; qt:enlist qq; px:enlist pp)];
-    [.ptr.res[o;-1]; o[`rem]:qq; o[`px]:pp; .ptr.res[o;1]; `.ptr.O upsert o]];
+    [.ptr.res[o;-1]; o[`rem]:qq; o[`px]:pp; .ptr.res[o;1]; `.ptr.O upsert o]];   / an amend swaps the old reservation for the new
   .ptr.out[1b;0;0;0;0;h;u]}
 
 / ======================= runs =======================
 .ptr.run:{[L;cons] .ptr.reset[L;cons]; .ptr.E,'.ptr.on each .ptr.E}           / every event with its decision
 if[not @[value;`.ptr.live;0b]; .ptr.R:.ptr.run[.ptr.LIM;1b]];                     / the batch run; live processes skip it
+/ results: refusals by reason and client; the evidence rows; nearest-rank percentiles; peak utilisation; the close
 .ptr.reasons:{[R] .ptr.RS[til 15]!{[R;k] {[R;k;c] count select from R where ev=`new,rsn=k,cl=c}[R;k] each .ptr.CL}[R] each til 15}
 .ptr.evidence:{[R] select eid,t,cl,sym,ev,side,qty,px,reason:.ptr.RS rsn,val,lim,fails:{.ptr.RS where 15#reverse 0b vs x}'[msk] from R where ev in`new`amd,not ok}
 .ptr.pct:{[p;x] asc[x] -1+ceiling p*count x}                                   / nearest rank: numpy's inverted_cdf
@@ -195,11 +211,12 @@ if[not @[value;`.ptr.live;0b]; .ptr.R:.ptr.run[.ptr.LIM;1b]];                   
 .ptr.hv:{[st] r:1_'deltas each log .ptr.MID[;st*til .ptr.SECS div st]; (dev each r)*sqrt 3600%st}   / hourly vol from st-second mids
 .ptr.collar:{[] n:select from .ptr.E where ev=`new,cl<>`PORT; s:.ptr.SYM?n`sym;
   dv:abs -1+n[`px]%.ptr.MID ./: s,'n[`t] div .ptr.NS; bad:(n[`oid]<3*.ptr.N)&(n[`oid] mod .ptr.N) in .ptr.INJ`bad; (dv;bad;s)}
+/ sweep: bad prices caught (tp) and good orders refused (fp) at each flat collar cs; sweepv the same at k hourly sigmas
 .ptr.sweep:{[cs] x:.ptr.collar[]; ([] c:cs; tp:{[x;c] sum x[1]&x[0]>c}[x] each cs; fp:{[x;c] sum (not x 1)&x[0]>c}[x] each cs)}
 .ptr.sweepv:{[st;ks] x:.ptr.collar[]; h:(.ptr.hv st) x 2;
   ([] k:ks; tp:{[x;h;k] sum x[1]&x[0]>k*h}[x;h] each ks; fp:{[x;h;k] sum (not x 1)&x[0]>k*h}[x;h] each ks)}
 
 / ======================= operations: a tickerplant log, replayed with -11! =======================
-upd:{[tb;x] if[tb=`ord; .ptr.on each x];}
-.ptr.wlog:{[f] f set (); h:hopen f; {[h;r] h enlist(`upd;`ord;enlist r)}[h] each .ptr.E; hclose h; f}
-.ptr.state:{[] (.ptr.pos;.ptr.rb;.ptr.rs;.ptr.rn;.ptr.O;.ptr.K;.ptr.kill)}
+upd:{[tb;x] if[tb=`ord; .ptr.on each x];}   / the tickerplant's handler: -11! calls it once per logged message
+.ptr.wlog:{[f] f set (); h:hopen f; {[h;r] h enlist(`upd;`ord;enlist r)}[h] each .ptr.E; hclose h; f}   / write the day's events as a tickerplant log
+.ptr.state:{[] (.ptr.pos;.ptr.rb;.ptr.rs;.ptr.rn;.ptr.O;.ptr.K;.ptr.kill)}   / everything a replay must rebuild

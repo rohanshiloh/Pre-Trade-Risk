@@ -34,7 +34,7 @@ mjx-container{font-size:100%!important}mjx-container svg{display:inline-block;wi
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{font:500 12px var(--mono);background:var(--sheet);color:var(--accent);border:1px solid var(--line);border-radius:3px;padding:4px 9px;cursor:pointer}.seg button.on{background:var(--s0-bg);border-color:var(--accent)}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600;font-size:12px}
 .num td:not(:first-child),.num th:not(:first-child){text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}.scroll{overflow-x:auto}
-.code{position:relative;background:var(--code-bg);border:1px solid var(--line);border-radius:4px}.code pre{margin:0;padding:12px 64px 12px 14px;overflow-x:auto;font:12px/1.65 var(--mono)}.code .c{color:var(--muted)}
+.code{position:relative;background:var(--code-bg);border:1px solid var(--line);border-radius:4px}.code pre{margin:0;padding:12px 64px 12px 14px;overflow-x:auto;font:12px/1.65 var(--mono)}.code .c{color:var(--muted)}.code .k{color:var(--s0);font-weight:600}.code .y{color:var(--s1)}.code .s{color:var(--ok)}.code .d{color:var(--sig)}.code .z{color:var(--rose)}
 .code button{position:absolute;top:6px;right:6px;font:500 12px var(--sans);background:var(--sheet);color:var(--accent);border:1px solid var(--line);border-radius:3px;padding:3px 8px;cursor:pointer}
 summary{cursor:pointer;color:var(--accent);font:500 13px var(--mono);padding:8px 0}
 .lab{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px 36px;padding-top:18px;border-top:1px solid var(--line)}.lab>div:first-child{display:flex;flex-direction:column;gap:10px}
@@ -194,36 +194,36 @@ footer{border-top:1px solid var(--line);padding-top:14px;font-size:12.5px;color:
 <p>where \(q\) is the position, \(\delta^{\pm}\) this order's shares if it buys or sells, and \(m\) the mid. PORT's limits come from the optimiser's own box: \(L^{+}\) is 30% of NAV per name, and \(L^{-}\) is one dollar, because the book is long-only.</p>
 <p id="check-q">The check itself is one function, and the code is the table above in order:</p>
 <div class="code"><pre><code><span class="c">/ the exposures an order would leave: worst-case $ long and short in the name, gross, net, credit, factor sigma, liquidity</span>
-.ptr.expo:{[ci;si;dd;dq;dn;k] mids:.ptr.MID[;k]; mid:mids si;
-  lq:(.ptr.pos[ci;si]+.ptr.rb[ci;si])+$[dd=1;dq;0f]; sq:neg (.ptr.pos[ci;si]-.ptr.rs[ci;si])-$[dd=-1;dq;0f];   <span class="c">/ worst-case shares</span>
-  x:(((.ptr.pos ci)+.ptr.rb ci)-.ptr.rs ci)*mids; x[si]+:dd*dn;                  <span class="c">/ dollars per name, the order filled</span>
-  (lq*mid;sq*mid;((abs[.ptr.pos ci] mmu mids)+.ptr.rn ci)+dn;abs ((((.ptr.pos ci)+.ptr.rb ci)-.ptr.rs ci) mmu mids)+dd*dn;.ptr.rn[ci]+dn;
-   .ptr.frisk x;(lq|sq)%.1*.ptr.ADV si)}                                        <span class="c">/ the last: days to liquidate at 10% of ADV</span>
+<span class="z">.ptr.expo</span>:{[ci;si;dd;dq;dn;k] mids:<span class="z">.ptr.MID</span>[;k]; mid:mids si;
+  lq:(<span class="z">.ptr.pos</span>[ci;si]+<span class="z">.ptr.rb</span>[ci;si])+$[dd=<span class="d">1</span>;dq;<span class="d">0f</span>]; sq:<span class="k">neg</span> (<span class="z">.ptr.pos</span>[ci;si]-<span class="z">.ptr.rs</span>[ci;si])-$[dd=-<span class="d">1</span>;dq;<span class="d">0f</span>];   <span class="c">/ worst-case shares</span>
+  x:(((<span class="z">.ptr.pos</span> ci)+<span class="z">.ptr.rb</span> ci)-<span class="z">.ptr.rs</span> ci)*mids; x[si]+:dd*dn;                  <span class="c">/ dollars per name, the order filled</span>
+  (lq*mid;sq*mid;((<span class="k">abs</span>[<span class="z">.ptr.pos</span> ci] <span class="k">mmu</span> mids)+<span class="z">.ptr.rn</span> ci)+dn;<span class="k">abs</span> ((((<span class="z">.ptr.pos</span> ci)+<span class="z">.ptr.rb</span> ci)-<span class="z">.ptr.rs</span> ci) <span class="k">mmu</span> mids)+dd*dn;<span class="z">.ptr.rn</span>[ci]+dn;
+   <span class="z">.ptr.frisk</span> x;(lq|sq)%<span class="d">.1</span>*<span class="z">.ptr.ADV</span> si)}                                        <span class="c">/ the last: days to liquidate at 10% of ADV</span>
 <span class="c">/ the checks, in order; the first failure is the reason, every failure goes in the mask</span>
-.ptr.check:{[e] tt:e`t; ci:.ptr.CL?e`cl; si:.ptr.SYM?e`sym; dd:e`side; qq:e`qty; pp:e`px; ev:e`ev; kk:e`oid; L:.ptr.L; o:();
-  if[ev=`amd; o:.ptr.row[.ptr.O;kk]; if[(null o`c)|(not o`live)|not (o`c`s`sd)~(ci;si;dd); :.ptr.unk]];   <span class="c">/ an amend must match its order</span>
-  dq:$[ev=`amd;qq-o`rem;qq]; dn:$[ev=`amd;(qq*pp)-(o`rem)*o`px;qq*pp]; f:();
-  if[.ptr.kill ci; f,:enlist(1;1f;0f)];
-  if[(n:count .ptr.M ci)&gt;L[`rate] ci; f,:enlist(2;n;L[`rate] ci)];
-  if[qq&gt;L[`maxq] ci; f,:enlist(3;qq;L[`maxq] ci)];
-  if[(qq*pp)&gt;L[`maxn] ci; f,:enlist(4;qq*pp;L[`maxn] ci)];
-  if[(null dv)|(dv:abs -1+pp%.ptr.MID[si;tt div .ptr.NS])&gt;L[`coll] si; f,:enlist(5;dv;L[`coll] si)];   <span class="c">/ no valid reference price: fail closed</span>
-  if[ev=`new; if[count select from .ptr.RC where c=ci,t&gt;tt-L`dupw,s=si,sd=dd,qt=qq,px=pp; f,:enlist(6;1f;0f)]];
-  h:exec sum rem*px from .ptr.O where c=ci,not rsv;                            <span class="c">/ working at the venue, not reserved</span>
-  w:select from (0!.ptr.O) where oid&lt;&gt;kk,c=ci,s=si,live,sd=neg dd,0&lt;=dd*pp-px;   <span class="c">/ crosses: buy at or above, sell at or below</span>
-  if[count w; f,:enlist(7;first w`px;pp)];
-  x:.ptr.expo[ci;si;dd;dq;dn;tt div .ptr.NS]; lm:L[`gross`net`cred`fact`liq][;ci];
-  $[x[0]&gt;L[`posl] ci;f,:enlist(8;x 0;L[`posl] ci);x[1]&gt;L[`poss] ci;f,:enlist(8;x 1;L[`poss] ci);::];
-  f,:raze {[x;lm;j] $[x[j]&gt;lm j;enlist(9+j;x j;lm j);()]}[2_x;lm] each til 5;
-  u:((x[0]%L[`posl] ci)|x[1]%L[`poss] ci),(2_x)%lm;
-  s0:.ptr.frisk (((.ptr.pos ci)+.ptr.rb ci)-.ptr.rs ci)*.ptr.MID[;tt div .ptr.NS];   <span class="c">/ the book&#x27;s sigma without the order</span>
-  f:f where not (f[;0]=12)&amp;x[5]&lt;s0;                                            <span class="c">/ trading down: an order that lowers sigma passes the factor limit</span>
-  if[$[ev=`amd;(qq&lt;=o`rem)&amp;pp=o`px;0b]; f:f where f[;0] in 1 2];              <span class="c">/ risk-reducing amend: only the kill switch and the throttle stop it</span>
-  if[count f; r:first f; :.ptr.out[0b;r 0;sum `long$2 xexp f[;0];r 1;r 2;h;u]];
-  $[ev=`new;[o:`oid`c`s`sd`rem`px`live`rsv!(kk;ci;si;dd;qq;pp;1b;1b); .ptr.res[o;1]; `.ptr.O upsert o;
-      `.ptr.RC set (select from .ptr.RC where t&gt;tt-L`dupw),([] c:enlist ci; t:enlist tt; s:enlist si; sd:enlist dd; qt:enlist qq; px:enlist pp)];
-    [.ptr.res[o;-1]; o[`rem]:qq; o[`px]:pp; .ptr.res[o;1]; `.ptr.O upsert o]];
-  .ptr.out[1b;0;0;0;0;h;u]}</code></pre></div>
+<span class="z">.ptr.check</span>:{[e] tt:e<span class="y">`t</span>; ci:<span class="z">.ptr.CL</span>?e<span class="y">`cl</span>; si:<span class="z">.ptr.SYM</span>?e<span class="y">`sym</span>; dd:e<span class="y">`side</span>; qq:e<span class="y">`qty</span>; pp:e<span class="y">`px</span>; ev:e<span class="y">`ev</span>; kk:e<span class="y">`oid</span>; L:<span class="z">.ptr.L</span>; o:();
+  <span class="k">if</span>[ev=<span class="y">`amd</span>; o:<span class="z">.ptr.row</span>[<span class="z">.ptr.O</span>;kk]; <span class="k">if</span>[(<span class="k">null</span> o<span class="y">`c</span>)|(<span class="k">not</span> o<span class="y">`live</span>)|<span class="k">not</span> (o<span class="y">`c</span><span class="y">`s</span><span class="y">`sd</span>)~(ci;si;dd); :<span class="z">.ptr.unk</span>]];   <span class="c">/ an amend must match its order</span>
+  dq:$[ev=<span class="y">`amd</span>;qq-o<span class="y">`rem</span>;qq]; dn:$[ev=<span class="y">`amd</span>;(qq*pp)-(o<span class="y">`rem</span>)*o<span class="y">`px</span>;qq*pp]; f:();
+  <span class="k">if</span>[<span class="z">.ptr.kill</span> ci; f,:<span class="k">enlist</span>(<span class="d">1</span>;<span class="d">1f</span>;<span class="d">0f</span>)];   <span class="c">/ 1 kill: the client is switched off</span>
+  <span class="k">if</span>[(n:<span class="k">count</span> <span class="z">.ptr.M</span> ci)&gt;L[<span class="y">`rate</span>] ci; f,:<span class="k">enlist</span>(<span class="d">2</span>;n;L[<span class="y">`rate</span>] ci)];   <span class="c">/ 2 rate: messages in the trailing second</span>
+  <span class="k">if</span>[qq&gt;L[<span class="y">`maxq</span>] ci; f,:<span class="k">enlist</span>(<span class="d">3</span>;qq;L[<span class="y">`maxq</span>] ci)];   <span class="c">/ 3 qty: shares in one order</span>
+  <span class="k">if</span>[(qq*pp)&gt;L[<span class="y">`maxn</span>] ci; f,:<span class="k">enlist</span>(<span class="d">4</span>;qq*pp;L[<span class="y">`maxn</span>] ci)];   <span class="c">/ 4 notional: dollars in one order</span>
+  <span class="k">if</span>[(<span class="k">null</span> dv)|(dv:<span class="k">abs</span> -<span class="d">1</span>+pp%<span class="z">.ptr.MID</span>[si;tt <span class="k">div</span> <span class="z">.ptr.NS</span>])&gt;L[<span class="y">`coll</span>] si; f,:<span class="k">enlist</span>(<span class="d">5</span>;dv;L[<span class="y">`coll</span>] si)];   <span class="c">/ no valid reference price: fail closed</span>
+  <span class="k">if</span>[ev=<span class="y">`new</span>; <span class="k">if</span>[<span class="k">count</span> <span class="k">select</span> <span class="k">from</span> <span class="z">.ptr.RC</span> <span class="k">where</span> c=ci,t&gt;tt-L<span class="y">`dupw</span>,s=si,sd=dd,qt=qq,px=pp; f,:<span class="k">enlist</span>(<span class="d">6</span>;<span class="d">1f</span>;<span class="d">0f</span>)]];
+  h:<span class="k">exec</span> <span class="k">sum</span> rem*px <span class="k">from</span> <span class="z">.ptr.O</span> <span class="k">where</span> c=ci,<span class="k">not</span> rsv;                            <span class="c">/ working at the venue, not reserved</span>
+  w:<span class="k">select</span> <span class="k">from</span> (<span class="d">0</span>!<span class="z">.ptr.O</span>) <span class="k">where</span> oid&lt;&gt;kk,c=ci,s=si,live,sd=<span class="k">neg</span> dd,<span class="d">0</span>&lt;=dd*pp-px;   <span class="c">/ crosses: buy at or above, sell at or below</span>
+  <span class="k">if</span>[<span class="k">count</span> w; f,:<span class="k">enlist</span>(<span class="d">7</span>;<span class="k">first</span> w<span class="y">`px</span>;pp)];   <span class="c">/ 7 cross: it would trade against the client&#x27;s own order</span>
+  x:<span class="z">.ptr.expo</span>[ci;si;dd;dq;dn;tt <span class="k">div</span> <span class="z">.ptr.NS</span>]; lm:L[<span class="y">`gross</span><span class="y">`net</span><span class="y">`cred</span><span class="y">`fact</span><span class="y">`liq</span>][;ci];   <span class="c">/ the book as if the order filled</span>
+  $[x[<span class="d">0</span>]&gt;L[<span class="y">`posl</span>] ci;f,:<span class="k">enlist</span>(<span class="d">8</span>;x <span class="d">0</span>;L[<span class="y">`posl</span>] ci);x[<span class="d">1</span>]&gt;L[<span class="y">`poss</span>] ci;f,:<span class="k">enlist</span>(<span class="d">8</span>;x <span class="d">1</span>;L[<span class="y">`poss</span>] ci);::];   <span class="c">/ 8 pos: long or short $ in the name</span>
+  f,:<span class="k">raze</span> {[x;lm;j] $[x[j]&gt;lm j;<span class="k">enlist</span>(<span class="d">9</span>+j;x j;lm j);()]}[2_x;lm] <span class="k">each</span> <span class="k">til</span> <span class="d">5</span>;   <span class="c">/ 9 to 13: gross, net, credit, factor, liquidity</span>
+  u:((x[<span class="d">0</span>]%L[<span class="y">`posl</span>] ci)|x[<span class="d">1</span>]%L[<span class="y">`poss</span>] ci),(2_x)%lm;   <span class="c">/ utilisation of each limit, for the dashboard</span>
+  s0:<span class="z">.ptr.frisk</span> (((<span class="z">.ptr.pos</span> ci)+<span class="z">.ptr.rb</span> ci)-<span class="z">.ptr.rs</span> ci)*<span class="z">.ptr.MID</span>[;tt <span class="k">div</span> <span class="z">.ptr.NS</span>];   <span class="c">/ the book&#x27;s sigma without the order</span>
+  f:f <span class="k">where</span> <span class="k">not</span> (f[;<span class="d">0</span>]=<span class="d">12</span>)&amp;x[<span class="d">5</span>]&lt;s0;                                            <span class="c">/ trading down: an order that lowers sigma passes the factor limit</span>
+  <span class="k">if</span>[$[ev=<span class="y">`amd</span>;(qq&lt;=o<span class="y">`rem</span>)&amp;pp=o<span class="y">`px</span>;<span class="d">0b</span>]; f:f <span class="k">where</span> f[;<span class="d">0</span>] <span class="k">in</span> <span class="d">1</span> <span class="d">2</span>];              <span class="c">/ risk-reducing amend: only the kill switch and the throttle stop it</span>
+  <span class="k">if</span>[<span class="k">count</span> f; r:<span class="k">first</span> f; :<span class="z">.ptr.out</span>[<span class="d">0b</span>;r <span class="d">0</span>;<span class="k">sum</span> <span class="y">`long</span>$<span class="d">2</span> <span class="k">xexp</span> f[;<span class="d">0</span>];r <span class="d">1</span>;r <span class="d">2</span>;h;u]];   <span class="c">/ refused: nothing is reserved</span>
+  $[ev=<span class="y">`new</span>;[o:<span class="y">`oid</span><span class="y">`c</span><span class="y">`s</span><span class="y">`sd</span><span class="y">`rem</span><span class="y">`px</span><span class="y">`live</span><span class="y">`rsv</span>!(kk;ci;si;dd;qq;pp;<span class="d">1b</span>;<span class="d">1b</span>); <span class="z">.ptr.res</span>[o;<span class="d">1</span>]; <span class="y">`.ptr.O</span> <span class="k">upsert</span> o;   <span class="c">/ accepted: a new order reserves and opens</span>
+      <span class="y">`.ptr.RC</span> <span class="k">set</span> (<span class="k">select</span> <span class="k">from</span> <span class="z">.ptr.RC</span> <span class="k">where</span> t&gt;tt-L<span class="y">`dupw</span>),([] c:<span class="k">enlist</span> ci; t:<span class="k">enlist</span> tt; s:<span class="k">enlist</span> si; sd:<span class="k">enlist</span> dd; qt:<span class="k">enlist</span> qq; px:<span class="k">enlist</span> pp)];
+    [<span class="z">.ptr.res</span>[o;-<span class="d">1</span>]; o[<span class="y">`rem</span>]:qq; o[<span class="y">`px</span>]:pp; <span class="z">.ptr.res</span>[o;<span class="d">1</span>]; <span class="y">`.ptr.O</span> <span class="k">upsert</span> o]];   <span class="c">/ an amend swaps the old reservation for the new</span>
+  <span class="z">.ptr.out</span>[<span class="d">1b</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">0</span>;h;u]}</code></pre></div>
 <div class="scroll"><table class="num"><thead><tr><th>Reason</th><th>ALGO</th><th>HFND</th><th>PENS</th><th>RETL</th><th>PROP</th><th>PORT</th><th>All</th></tr></thead><tbody><tr><td>accepted</td><td>1,756</td><td>1,114</td><td>811</td><td>808</td><td>1,037</td><td>3,120</td><td>8,646</td></tr><tr><td>kill</td><td>·</td><td>·</td><td>·</td><td>·</td><td>93</td><td>·</td><td>93</td></tr><tr><td>rate</td><td>303</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>303</td></tr><tr><td>qty</td><td>9</td><td>6</td><td>1</td><td>2</td><td>3</td><td>·</td><td>21</td></tr><tr><td>notional</td><td>2</td><td>·</td><td>·</td><td>60</td><td>1</td><td>·</td><td>63</td></tr><tr><td>collar</td><td>13</td><td>8</td><td>3</td><td>5</td><td>5</td><td>·</td><td>34</td></tr><tr><td>dup</td><td>12</td><td>14</td><td>10</td><td>4</td><td>10</td><td>·</td><td>50</td></tr><tr><td>cross</td><td>61</td><td>28</td><td>15</td><td>19</td><td>26</td><td>·</td><td>149</td></tr><tr><td>pos</td><td>24</td><td>3</td><td>18</td><td>·</td><td>11</td><td>115</td><td>171</td></tr><tr><td>net</td><td>·</td><td>13</td><td>12</td><td>·</td><td>·</td><td>·</td><td>25</td></tr><tr><td>credit</td><td>39</td><td>21</td><td>17</td><td>20</td><td>19</td><td>·</td><td>116</td></tr><tr><td>factor</td><td>·</td><td>·</td><td>·</td><td>3</td><td>·</td><td>9</td><td>12</td></tr><tr><td>liquidity</td><td>10</td><td>8</td><td>2</td><td>10</td><td>24</td><td>15</td><td>69</td></tr></tbody></table></div>
 <p>8,646 of 9,752 new orders pass, and 1,106 are refused. After ALGO's throttled burst, self-cross is the largest reason among the flow clients, and over three quarters of it is not injected. It is an aggressive order meeting the same client's own resting order on the other side: 49 of the legitimate sweeps are refused this way. That is why self-match prevention is usually a venue feature, cancelling the resting order, and not a refusal: the client meant both orders. The throttle stops 300 of ALGO's 400-order burst. Of the first 100, 93 pass, and position and credit stop the other 7:</p>
 <figure id="fig-throttle"><div class="fig"><svg id="f2" viewBox="0 0 960 230" role="img" aria-label="ALGO's messages in the trailing second, through the burst"></svg></div>
@@ -377,211 +377,228 @@ footer{border-top:1px solid var(--line);padding-top:14px;font-size:12.5px;color:
 <section class="annot" id="source"><h2>Source</h2>
 <p class="lead"><code>ptr.q</code> is the whole engine: the market, the stream, the risk model, the checks and the operations. It needs <code>var.q</code> from the <a href="https://github.com/rohanshiloh/var-agg">VaR repo</a> for the generator, and <code>live_single.csv</code> from <a href="https://github.com/rohanshiloh/port-opt-stack">port-opt-stack</a> for PORT's orders.</p>
 <button class="expandbtn" id="expandbtn" type="button">Expand all files</button>
-<details class="srcfile" id="src-ptr"><summary><span class="fn">ptr.q</span><span class="role">the engine: market, stream, risk model, checks, operations</span><span class="lc">205 lines</span></summary><div class="body"><div class="code"><button>copy</button><pre><span class="c">/ ptr.q - pre-trade risk: every order, every check, in q.</span>
+<details class="srcfile" id="src-ptr"><summary><span class="fn">ptr.q</span><span class="role">the engine: market, stream, risk model, checks, operations</span><span class="lc">222 lines</span></summary><div class="body"><div class="code"><button>copy</button><pre><span class="c">/ ptr.q - pre-trade risk: every order, every check, in q.</span>
 <span class="c">/ VaR was a quantile of yesterday&#x27;s P&amp;L, xVA an expectation over every future date. Pre-trade risk is a yes or a no,</span>
 <span class="c">/ per order, before it leaves the building, against state that every fill changes.</span>
 <span class="c">/ Needs var.q (the generator, from var-agg) and live_single.csv (the optimiser&#x27;s run, from port-opt-stack) beside it.</span>
-system&quot;l var.q&quot;;
+<span class="k">system</span><span class="s">&quot;l var.q&quot;</span>;
 
 <span class="c">/ ======================= the market: the optimiser&#x27;s eight names, NBBO once a second =======================</span>
-.ptr.SYM:`AAPL`MSFT`NVDA`AMZN`TSLA`META`GOOGL`JPM; .ptr.NSY:8;
-.ptr.P0:182.4 418.1 121.7 178.9 244.3 503.6 166.2 201.8;                      <span class="c">/ opt.q&#x27;s last prices</span>
-.ptr.VOL:.25 .22 .45 .3 .55 .32 .28 .22;                                       <span class="c">/ annual</span>
-.ptr.SECS:3600; .ptr.NS:1000000000; .ptr.T:.ptr.SECS*.ptr.NS;                 <span class="c">/ one hour of session, in nanoseconds</span>
-.ptr.SG:.ptr.VOL%sqrt 252*23400; .ptr.HW:.0002;                               <span class="c">/ per-second vol; half spread, 2bp</span>
-.ptr.ADV:5.5e7 2.2e7 2.5e8 4.5e7 9e7 1.4e7 2.8e7 9e6;                          <span class="c">/ average daily volume, shares</span>
+<span class="z">.ptr.SYM</span>:<span class="y">`AAPL</span><span class="y">`MSFT</span><span class="y">`NVDA</span><span class="y">`AMZN</span><span class="y">`TSLA</span><span class="y">`META</span><span class="y">`GOOGL</span><span class="y">`JPM</span>; <span class="z">.ptr.NSY</span>:<span class="d">8</span>;
+<span class="z">.ptr.P0</span>:<span class="d">182.4</span> <span class="d">418.1</span> <span class="d">121.7</span> <span class="d">178.9</span> <span class="d">244.3</span> <span class="d">503.6</span> <span class="d">166.2</span> <span class="d">201.8</span>;                      <span class="c">/ opt.q&#x27;s last prices</span>
+<span class="z">.ptr.VOL</span>:<span class="d">.25</span> <span class="d">.22</span> <span class="d">.45</span> <span class="d">.3</span> <span class="d">.55</span> <span class="d">.32</span> <span class="d">.28</span> <span class="d">.22</span>;                                       <span class="c">/ annual</span>
+<span class="z">.ptr.SECS</span>:<span class="d">3600</span>; <span class="z">.ptr.NS</span>:<span class="d">1000000000</span>; <span class="z">.ptr.T</span>:<span class="z">.ptr.SECS</span>*<span class="z">.ptr.NS</span>;                 <span class="c">/ one hour of session, in nanoseconds</span>
+<span class="z">.ptr.SG</span>:<span class="z">.ptr.VOL</span>%<span class="k">sqrt</span> <span class="d">252</span>*<span class="d">23400</span>; <span class="z">.ptr.HW</span>:<span class="d">.0002</span>;                               <span class="c">/ per-second vol; half spread, 2bp</span>
+<span class="z">.ptr.ADV</span>:<span class="d">5.5e7</span> <span class="d">2.2e7</span> <span class="d">2.5e8</span> <span class="d">4.5e7</span> <span class="d">9e7</span> <span class="d">1.4e7</span> <span class="d">2.8e7</span> <span class="d">9e6</span>;                          <span class="c">/ average daily volume, shares</span>
 <span class="c">/ two factors drive the names: market, and a style factor (growth long, value short), plus specific moves</span>
-.ptr.B:(1.1 .5;1 .5;1.6 1;1.2 .7;1.8 1;1.25 .8;1.05 .6;.9 -1f);               <span class="c">/ B: names x factors</span>
-.ptr.FV:.15 .08%sqrt 252*23400;                                                <span class="c">/ true factor vols, per second</span>
-.ptr.SV:sqrt (.ptr.SG*.ptr.SG)-(.ptr.B*.ptr.B) mmu .ptr.FV*.ptr.FV;           <span class="c">/ specific vols: total vol is VOL</span>
-.ptr.tick:{.01*floor .5+100*x};                                                <span class="c">/ round to the cent</span>
-.ptr.mkt:{[] Z:.ptr.SECS cut .var.z[5;(2+.ptr.NSY)*.ptr.SECS];
-  r:(.ptr.B mmu .ptr.FV*Z 0 1)+.ptr.SV*Z 2+til .ptr.NSY; m:.ptr.P0*exp sums each r;
-  b:.01*floor (100*m)*1-.ptr.HW; a:.01*ceiling (100*m)*1+.ptr.HW; (b;a;(b+a)%2)}
-.ptr.BA:.ptr.mkt[]; .ptr.BID:.ptr.BA 0; .ptr.ASK:.ptr.BA 1; .ptr.MID:.ptr.BA 2;
+<span class="z">.ptr.B</span>:(<span class="d">1.1</span> <span class="d">.5</span>;<span class="d">1</span> <span class="d">.5</span>;<span class="d">1.6</span> <span class="d">1</span>;<span class="d">1.2</span> <span class="d">.7</span>;<span class="d">1.8</span> <span class="d">1</span>;<span class="d">1.25</span> <span class="d">.8</span>;<span class="d">1.05</span> <span class="d">.6</span>;<span class="d">.9</span> -<span class="d">1f</span>);               <span class="c">/ B: names x factors</span>
+<span class="z">.ptr.FV</span>:<span class="d">.15</span> <span class="d">.08</span>%<span class="k">sqrt</span> <span class="d">252</span>*<span class="d">23400</span>;                                                <span class="c">/ true factor vols, per second</span>
+<span class="z">.ptr.SV</span>:<span class="k">sqrt</span> (<span class="z">.ptr.SG</span>*<span class="z">.ptr.SG</span>)-(<span class="z">.ptr.B</span>*<span class="z">.ptr.B</span>) <span class="k">mmu</span> <span class="z">.ptr.FV</span>*<span class="z">.ptr.FV</span>;           <span class="c">/ specific vols: total vol is VOL</span>
+<span class="z">.ptr.tick</span>:{<span class="d">.01</span>*<span class="k">floor</span> <span class="d">.5</span>+<span class="d">100</span>*x};                                                <span class="c">/ round to the cent</span>
+<span class="c">/ mkt: one normal per factor and per name each second (Park-Miller, seed 5); a name&#x27;s return is B f + specific;</span>
+<span class="c">/ mids compound from P0, and bid and ask sit a half-spread either side, rounded outwards to the cent</span>
+<span class="z">.ptr.mkt</span>:{[] Z:<span class="z">.ptr.SECS</span> <span class="k">cut</span> <span class="z">.var.z</span>[<span class="d">5</span>;(<span class="d">2</span>+<span class="z">.ptr.NSY</span>)*<span class="z">.ptr.SECS</span>];
+  r:(<span class="z">.ptr.B</span> <span class="k">mmu</span> <span class="z">.ptr.FV</span>*Z <span class="d">0</span> <span class="d">1</span>)+<span class="z">.ptr.SV</span>*Z <span class="d">2</span>+<span class="k">til</span> <span class="z">.ptr.NSY</span>; m:<span class="z">.ptr.P0</span>*<span class="k">exp</span> <span class="k">sums</span> <span class="k">each</span> r;
+  b:<span class="d">.01</span>*<span class="k">floor</span> (<span class="d">100</span>*m)*<span class="d">1</span>-<span class="z">.ptr.HW</span>; a:<span class="d">.01</span>*<span class="k">ceiling</span> (<span class="d">100</span>*m)*<span class="d">1</span>+<span class="z">.ptr.HW</span>; (b;a;(b+a)%<span class="d">2</span>)}
+<span class="z">.ptr.BA</span>:<span class="z">.ptr.mkt</span>[]; <span class="z">.ptr.BID</span>:<span class="z">.ptr.BA</span> <span class="d">0</span>; <span class="z">.ptr.ASK</span>:<span class="z">.ptr.BA</span> <span class="d">1</span>; <span class="z">.ptr.MID</span>:<span class="z">.ptr.BA</span> <span class="d">2</span>;
 <span class="c">/ the NBBO as the tickerplant carries it: one row per name per second</span>
-.ptr.Q:`time xasc raze {[i] ([] time:.ptr.NS*til .ptr.SECS; sym:.ptr.SECS#.ptr.SYM i; bid:.ptr.BID i; ask:.ptr.ASK i)} each til .ptr.NSY;
+<span class="z">.ptr.Q</span>:<span class="y">`time</span> <span class="k">xasc</span> <span class="k">raze</span> {[i] ([] time:<span class="z">.ptr.NS</span>*<span class="k">til</span> <span class="z">.ptr.SECS</span>; sym:<span class="z">.ptr.SECS</span>#<span class="z">.ptr.SYM</span> i; bid:<span class="z">.ptr.BID</span> i; ask:<span class="z">.ptr.ASK</span> i)} <span class="k">each</span> <span class="k">til</span> <span class="z">.ptr.NSY</span>;
 
 <span class="c">/ ======================= the risk model: estimated as a vendor would, B known =======================</span>
 <span class="c">/ cross-sectional OLS on st-second returns gives factor returns; F is their covariance, D the residual variances; hz ahead</span>
-.ptr.riskmodel:{[st;hz] r:1_&#x27;deltas each log .ptr.MID[;st*til .ptr.SECS div st]; tB:flip .ptr.B;
-  f:(inv tB mmu .ptr.B) mmu tB mmu r; e:r-.ptr.B mmu f; fc:f-avg each f;
-  (((fc mmu flip fc)%count first f)*hz%st;(var each e)*hz%st)}
-.ptr.FD:.ptr.riskmodel[60;23400]; .ptr.F:.ptr.FD 0; .ptr.D:.ptr.FD 1;          <span class="c">/ one day ahead</span>
-.ptr.SIG:(.ptr.B mmu .ptr.F mmu flip .ptr.B)+.ptr.D*&quot;f&quot;$(til .ptr.NSY)=/:til .ptr.NSY;   <span class="c">/ B F B&#x27; + D</span>
-.ptr.frisk:{[x] sqrt x mmu .ptr.SIG mmu x}                                      <span class="c">/ one-day sigma, $: not a VaR</span>
+<span class="z">.ptr.riskmodel</span>:{[st;hz] r:1_&#x27;<span class="k">deltas</span> <span class="k">each</span> <span class="k">log</span> <span class="z">.ptr.MID</span>[;st*<span class="k">til</span> <span class="z">.ptr.SECS</span> <span class="k">div</span> st]; tB:<span class="k">flip</span> <span class="z">.ptr.B</span>;
+  f:(<span class="k">inv</span> tB <span class="k">mmu</span> <span class="z">.ptr.B</span>) <span class="k">mmu</span> tB <span class="k">mmu</span> r; e:r-<span class="z">.ptr.B</span> <span class="k">mmu</span> f; fc:f-<span class="k">avg</span> <span class="k">each</span> f;
+  (((fc <span class="k">mmu</span> <span class="k">flip</span> fc)%<span class="k">count</span> <span class="k">first</span> f)*hz%st;(<span class="k">var</span> <span class="k">each</span> e)*hz%st)}
+<span class="z">.ptr.FD</span>:<span class="z">.ptr.riskmodel</span>[<span class="d">60</span>;<span class="d">23400</span>]; <span class="z">.ptr.F</span>:<span class="z">.ptr.FD</span> <span class="d">0</span>; <span class="z">.ptr.D</span>:<span class="z">.ptr.FD</span> <span class="d">1</span>;          <span class="c">/ one day ahead</span>
+<span class="z">.ptr.SIG</span>:(<span class="z">.ptr.B</span> <span class="k">mmu</span> <span class="z">.ptr.F</span> <span class="k">mmu</span> <span class="k">flip</span> <span class="z">.ptr.B</span>)+<span class="z">.ptr.D</span>*<span class="s">&quot;f&quot;</span>$(<span class="k">til</span> <span class="z">.ptr.NSY</span>)=/:<span class="k">til</span> <span class="z">.ptr.NSY</span>;   <span class="c">/ B F B&#x27; + D</span>
+<span class="z">.ptr.frisk</span>:{[x] <span class="k">sqrt</span> x <span class="k">mmu</span> <span class="z">.ptr.SIG</span> <span class="k">mmu</span> x}                                      <span class="c">/ one-day sigma, $: not a VaR</span>
 <span class="c">/ the variance after adding d dollars of name s, in O(k): g = F B&#x27;x is cached once per client</span>
-.ptr.dvar:{[x;s;d] g:.ptr.F mmu (flip .ptr.B) mmu x; bs:.ptr.B s;
-  (x mmu .ptr.SIG mmu x)+(2*d*(bs mmu g)+.ptr.D[s]*x s)+d*d*(bs mmu .ptr.F mmu bs)+.ptr.D s}
+<span class="z">.ptr.dvar</span>:{[x;s;d] g:<span class="z">.ptr.F</span> <span class="k">mmu</span> (<span class="k">flip</span> <span class="z">.ptr.B</span>) <span class="k">mmu</span> x; bs:<span class="z">.ptr.B</span> s;
+  (x <span class="k">mmu</span> <span class="z">.ptr.SIG</span> <span class="k">mmu</span> x)+(<span class="d">2</span>*d*(bs <span class="k">mmu</span> g)+<span class="z">.ptr.D</span>[s]*x s)+d*d*(bs <span class="k">mmu</span> <span class="z">.ptr.F</span> <span class="k">mmu</span> bs)+<span class="z">.ptr.D</span> s}
 <span class="c">/ Euler: contributions x_i (Sx)_i / sigma add to sigma exactly, because sigma is smooth and homogeneous of degree one</span>
-.ptr.euler:{[x] v:.ptr.SIG mmu x; s:sqrt x mmu v;
-  `total`factor`specific`contrib!(s;sqrt x mmu .ptr.B mmu .ptr.F mmu (flip .ptr.B) mmu x;sqrt sum .ptr.D*x*x;x*v%s)}
+<span class="z">.ptr.euler</span>:{[x] v:<span class="z">.ptr.SIG</span> <span class="k">mmu</span> x; s:<span class="k">sqrt</span> x <span class="k">mmu</span> v;
+  <span class="y">`total</span><span class="y">`factor</span><span class="y">`specific</span><span class="y">`contrib</span>!(s;<span class="k">sqrt</span> x <span class="k">mmu</span> <span class="z">.ptr.B</span> <span class="k">mmu</span> <span class="z">.ptr.F</span> <span class="k">mmu</span> (<span class="k">flip</span> <span class="z">.ptr.B</span>) <span class="k">mmu</span> x;<span class="k">sqrt</span> <span class="k">sum</span> <span class="z">.ptr.D</span>*x*x;x*v%s)}
 
 <span class="c">/ ======================= the order stream =======================</span>
-.ptr.CL:`ALGO`HFND`PENS`RETL`PROP`PORT; .ptr.NCL:6; .ptr.CW:.3 .5 .65 .8; .ptr.N:6000;
-.ptr.NAV:5e8; .ptr.T0:600*.ptr.NS;                                              <span class="c">/ PORT: the optimiser&#x27;s book, from ten minutes in</span>
-.ptr.EV:`new`amd`cxl`cxd`fil`kil`unk;
-.ptr.blk:{[tt;c;s;d;q;p;e;o] n:max count each (tt;c;s;d;q;p;o);
-  ([] t:n#tt; cl:n#.ptr.CL c; sym:n#.ptr.SYM s; side:n#d; qty:n#&quot;f&quot;$q; px:n#&quot;f&quot;$p; ev:n#e; oid:n#o)}
+<span class="z">.ptr.CL</span>:<span class="y">`ALGO</span><span class="y">`HFND</span><span class="y">`PENS</span><span class="y">`RETL</span><span class="y">`PROP</span><span class="y">`PORT</span>; <span class="z">.ptr.NCL</span>:<span class="d">6</span>; <span class="z">.ptr.CW</span>:<span class="d">.3</span> <span class="d">.5</span> <span class="d">.65</span> <span class="d">.8</span>; <span class="z">.ptr.N</span>:<span class="d">6000</span>;
+<span class="z">.ptr.NAV</span>:<span class="d">5e8</span>; <span class="z">.ptr.T0</span>:<span class="d">600</span>*<span class="z">.ptr.NS</span>;                                              <span class="c">/ PORT: the optimiser&#x27;s book, from ten minutes in</span>
+<span class="z">.ptr.EV</span>:<span class="y">`new</span><span class="y">`amd</span><span class="y">`cxl</span><span class="y">`cxd</span><span class="y">`fil</span><span class="y">`kil</span><span class="y">`unk</span>;
+<span class="c">/ blk: a block of events as a table; an atom argument is stretched to the longest list</span>
+<span class="z">.ptr.blk</span>:{[tt;c;s;d;q;p;e;o] n:<span class="k">max</span> <span class="k">count</span> <span class="k">each</span> (tt;c;s;d;q;p;o);
+  ([] t:n#tt; cl:n#<span class="z">.ptr.CL</span> c; sym:n#<span class="z">.ptr.SYM</span> s; side:n#d; qty:n#<span class="s">&quot;f&quot;</span>$q; px:n#<span class="s">&quot;f&quot;</span>$p; ev:n#e; oid:n#o)}
 <span class="c">/ the optimiser&#x27;s live run: h0 (held) and h (target), eight rows a snapshot, names in .ptr.SYM order</span>
-.ptr.OB:(&quot;NSFFFFFF&quot;;enlist&quot;,&quot;)0:`:live_single.csv;
-.ptr.OT:{.ptr.T0+x-first x} &quot;j&quot;$.ptr.OB[`time] where 0=(til count .ptr.OB) mod .ptr.NSY;
-.ptr.OH0:.ptr.NSY cut .ptr.OB`h0; .ptr.OH:.ptr.NSY cut .ptr.OB`h;
+<span class="z">.ptr.OB</span>:(<span class="s">&quot;NSFFFFFF&quot;</span>;<span class="k">enlist</span><span class="s">&quot;,&quot;</span>)<span class="d">0</span>:<span class="y">`:live_single.csv</span>;
+<span class="z">.ptr.OT</span>:{<span class="z">.ptr.T0</span>+x-<span class="k">first</span> x} <span class="s">&quot;j&quot;</span>$<span class="z">.ptr.OB</span>[<span class="y">`time</span>] <span class="k">where</span> <span class="d">0</span>=(<span class="k">til</span> <span class="k">count</span> <span class="z">.ptr.OB</span>) <span class="k">mod</span> <span class="z">.ptr.NSY</span>;
+<span class="z">.ptr.OH0</span>:<span class="z">.ptr.NSY</span> <span class="k">cut</span> <span class="z">.ptr.OB</span><span class="y">`h0</span>; <span class="z">.ptr.OH</span>:<span class="z">.ptr.NSY</span> <span class="k">cut</span> <span class="z">.ptr.OB</span><span class="y">`h</span>;
 <span class="c">/ each move in the optimiser&#x27;s h0 is a fill; the order behind it left 1ms after the snapshot before</span>
-.ptr.portflow:{[] d:1_deltas .ptr.OH0; ks:raze {[k;r] k,/:where 1e-6&lt;abs r}&#x27;[til count d;d];
-  k:ks[;0]; s:ks[;1]; dv:d ./: ks; t:1000000+.ptr.OT k; m:.ptr.MID ./: s,&#x27;t div .ptr.NS;
-  sd:?[dv&gt;0;1;-1]; q:floor .5+(abs[dv]*.ptr.NAV)%m; px:.ptr.tick m*1+sd*.001; i:where q&gt;0;
-  o:(4*.ptr.N)+til count i;
-  (.ptr.blk[t i;5;s i;sd i;q i;px i;`new;o]; .ptr.blk[(.ptr.OT 1+k i)-1000000;5;s i;sd i;q i;px i;`fil;o])}
-.ptr.POS0:@[(.ptr.NCL;.ptr.NSY)#0f;5;:;&quot;f&quot;$floor .5+((first .ptr.OH0)*.ptr.NAV)%.ptr.MID[;.ptr.T0 div .ptr.NS]];   <span class="c">/ PORT opens on the first h0</span>
-.ptr.draws:{[] U:.ptr.N cut .var.u[17;12*.ptr.N];                              <span class="c">/ twelve uniforms per order</span>
-  D:`t`cl`sy`sd!(floor U[0]*.ptr.T;&quot;j&quot;$sum U[1]&gt;/:.ptr.CW;floor U[2]*.ptr.NSY;?[U[3]&lt;.5;1;-1]);
-  D[`fat]:U[10]&lt;.004; D[`bad]:(U[10]&gt;=.004)&amp;U[10]&lt;.01; D[`sw]:(not D`bad)&amp;U[11]&lt;.03;
-  D[`du]:(U[10]&gt;=.01)&amp;U[10]&lt;.018; D[`wa]:(U[10]&gt;=.018)&amp;U[10]&lt;.024;
-  m:.ptr.MID ./: D[`sy],&#x27;D[`t] div .ptr.NS;                                     <span class="c">/ the mid when the order is sent</span>
-  off:?[D`bad;.03+.12*U 11;?[D`sw;((2.5*.ptr.SG D`sy)*60)*U 5;neg .002*U 5]];  <span class="c">/ a bad price, a sweep, or passive</span>
-  D[`px]:.ptr.tick m*1+D[`sd]*off; q:200f*1+floor U[4]*10; D[`q]:?[D`fat;100*q;q];
-  D[`d]:1000000000+floor U[7]*29e9;                                             <span class="c">/ 1 to 30 seconds to the next event</span>
-  D[`f1]:U[6]&lt;.25; D[`f2]:(U[6]&gt;=.25)&amp;U[6]&lt;.4; D[`cx]:((U[6]&gt;=.4)&amp;U[6]&lt;.7)|U[6]&gt;=.85; D[`am]:(U[6]&gt;=.7)&amp;U[6]&lt;.85;
-  D[`late]:D[`cx]&amp;U[8]&lt;.1; D[`aq]:200f*1+floor U[8]*10; D[`apx]:.ptr.tick D[`px]*1+(D[`sd]*U[9]-.5)*.002;
-  D[`af]:D[`am]&amp;U[9]&lt;.5; D}
-.ptr.gen:{[] D:.ptr.draws[]; N:.ptr.N; NS:.ptr.NS; d:D`d;
-  X:([] t:D`t; cl:.ptr.CL D`cl; sym:.ptr.SYM D`sy; side:D`sd; qty:D`q; px:D`px; ev:N#`new; oid:til N);   <span class="c">/ the originals</span>
-  A:update qty:D`aq,px:D`apx from X;                                            <span class="c">/ the same orders, as amended</span>
-  b:{[x;i;dt;e] update t:t+dt,ev:e from x i};
-  B:enlist X;
-  i:where D`f1; B,:enlist b[X;i;d i;`fil];
-  i:where D`f2; B,:enlist b[update qty:qty%2 from X;i;(d i) div 2;`fil]; B,:enlist b[update qty:qty%2 from X;i;d i;`fil];
-  i:where D`cx; B,:enlist b[X;i;d i;`cxl];
-  i:where D`late; B,:enlist b[X;i;1000000+d i;`fil];
-  i:where D[`cx]&amp;not D`late; B,:enlist b[X;i;2000000+d i;`cxd];
-  i:where D`am; B,:enlist b[A;i;(d i) div 2;`amd];
-  i:where D`af; B,:enlist b[A;i;d i;`fil];
-  i:where D[`am]&amp;not D`af; B,:enlist b[A;i;d i;`cxl]; B,:enlist b[A;i;2000000+d i;`cxd];
-  i:where D`du; B,:enlist update oid:N+oid from b[X;i;50000000;`new];          <span class="c">/ a duplicate, 50ms on</span>
-  i:where D`wa; B,:enlist update side:neg side,oid:(2*N)+oid from b[X;i;100000000;`new];   <span class="c">/ the other side, 100ms on</span>
-  j:til 400; bt:(1800*NS)+j*500000; bs:j mod .ptr.NSY; bd:?[0=j mod 2;1;-1];   <span class="c">/ ALGO&#x27;s burst: 400 orders in 200ms</span>
-  bpx:.ptr.tick (.ptr.MID ./: bs,&#x27;bt div NS)*1-bd*.001; bq:100f+j div .ptr.NSY;
-  B,:(.ptr.blk[bt;0;bs;bd;bq;bpx;`new;(3*N)+j]; .ptr.blk[bt+5*NS;0;bs;bd;bq;bpx;`cxl;(3*N)+j];
-      .ptr.blk[bt+2000000+5*NS;0;bs;bd;bq;bpx;`cxd;(3*N)+j]);
-  B,:.ptr.portflow[];
-  B,:(update sym:` from .ptr.blk[enlist 2400*NS;4;0;0;0;0;`kil;-1]; update sym:` from .ptr.blk[enlist 2700*NS;4;0;0;0;0;`unk;-1]);
-  E:raze B; E:E iasc E`t; E:update t:(.ptr.T-1)&amp;t from E;                     <span class="c">/ stable sort; follow-ups past the close stamped at it</span>
-  (update eid:i from E;`fat`bad`sweep`dup`cross!where each D`fat`bad`sw`du`wa)}
-.ptr.G:.ptr.gen[]; .ptr.E:.ptr.G 0; .ptr.INJ:.ptr.G 1;
+<span class="z">.ptr.portflow</span>:{[] d:1_deltas <span class="z">.ptr.OH0</span>; ks:<span class="k">raze</span> {[k;r] k,/:<span class="k">where</span> <span class="d">1e-6</span>&lt;<span class="k">abs</span> r}&#x27;[<span class="k">til</span> <span class="k">count</span> d;d];
+  k:ks[;<span class="d">0</span>]; s:ks[;<span class="d">1</span>]; dv:d ./: ks; t:<span class="d">1000000</span>+<span class="z">.ptr.OT</span> k; m:<span class="z">.ptr.MID</span> ./: s,&#x27;t <span class="k">div</span> <span class="z">.ptr.NS</span>;
+  sd:?[dv&gt;<span class="d">0</span>;<span class="d">1</span>;-<span class="d">1</span>]; q:<span class="k">floor</span> <span class="d">.5</span>+(<span class="k">abs</span>[dv]*<span class="z">.ptr.NAV</span>)%m; px:<span class="z">.ptr.tick</span> m*<span class="d">1</span>+sd*<span class="d">.001</span>; i:<span class="k">where</span> q&gt;<span class="d">0</span>;
+  o:(<span class="d">4</span>*<span class="z">.ptr.N</span>)+<span class="k">til</span> <span class="k">count</span> i;
+  (<span class="z">.ptr.blk</span>[t i;<span class="d">5</span>;s i;sd i;q i;px i;<span class="y">`new</span>;o]; <span class="z">.ptr.blk</span>[(<span class="z">.ptr.OT</span> <span class="d">1</span>+k i)-<span class="d">1000000</span>;<span class="d">5</span>;s i;sd i;q i;px i;<span class="y">`fil</span>;o])}
+<span class="z">.ptr.POS0</span>:@[(<span class="z">.ptr.NCL</span>;<span class="z">.ptr.NSY</span>)#<span class="d">0f</span>;<span class="d">5</span>;:;<span class="s">&quot;f&quot;</span>$<span class="k">floor</span> <span class="d">.5</span>+((<span class="k">first</span> <span class="z">.ptr.OH0</span>)*<span class="z">.ptr.NAV</span>)%<span class="z">.ptr.MID</span>[;<span class="z">.ptr.T0</span> <span class="k">div</span> <span class="z">.ptr.NS</span>]];   <span class="c">/ PORT opens on the first h0</span>
+<span class="c">/ draws: twelve uniforms per order (seed 17). U0 time, U1 client, U2 name, U3 side, U4 size, U5 passive offset,</span>
+<span class="c">/ U6 its fate (fill, two partials, cancel, amend), U7 delay, U8 late fill and amended size, U9 amended price,</span>
+<span class="c">/ U10 the injected faults (fat finger, bad price, duplicate, self-cross), U11 a sweep and the bad price&#x27;s distance</span>
+<span class="z">.ptr.draws</span>:{[] U:<span class="z">.ptr.N</span> <span class="k">cut</span> <span class="z">.var.u</span>[<span class="d">17</span>;<span class="d">12</span>*<span class="z">.ptr.N</span>];                              <span class="c">/ twelve uniforms per order</span>
+  D:<span class="y">`t</span><span class="y">`cl</span><span class="y">`sy</span><span class="y">`sd</span>!(<span class="k">floor</span> U[<span class="d">0</span>]*<span class="z">.ptr.T</span>;<span class="s">&quot;j&quot;</span>$<span class="k">sum</span> U[<span class="d">1</span>]&gt;/:<span class="z">.ptr.CW</span>;<span class="k">floor</span> U[<span class="d">2</span>]*<span class="z">.ptr.NSY</span>;?[U[<span class="d">3</span>]&lt;<span class="d">.5</span>;<span class="d">1</span>;-<span class="d">1</span>]);
+  D[<span class="y">`fat</span>]:U[<span class="d">10</span>]&lt;<span class="d">.004</span>; D[<span class="y">`bad</span>]:(U[<span class="d">10</span>]&gt;=<span class="d">.004</span>)&amp;U[<span class="d">10</span>]&lt;<span class="d">.01</span>; D[<span class="y">`sw</span>]:(<span class="k">not</span> D<span class="y">`bad</span>)&amp;U[<span class="d">11</span>]&lt;<span class="d">.03</span>;
+  D[<span class="y">`du</span>]:(U[<span class="d">10</span>]&gt;=<span class="d">.01</span>)&amp;U[<span class="d">10</span>]&lt;<span class="d">.018</span>; D[<span class="y">`wa</span>]:(U[<span class="d">10</span>]&gt;=<span class="d">.018</span>)&amp;U[<span class="d">10</span>]&lt;<span class="d">.024</span>;
+  m:<span class="z">.ptr.MID</span> ./: D[<span class="y">`sy</span>],&#x27;D[<span class="y">`t</span>] <span class="k">div</span> <span class="z">.ptr.NS</span>;                                     <span class="c">/ the mid when the order is sent</span>
+  off:?[D<span class="y">`bad</span>;<span class="d">.03</span>+<span class="d">.12</span>*U <span class="d">11</span>;?[D<span class="y">`sw</span>;((<span class="d">2.5</span>*<span class="z">.ptr.SG</span> D<span class="y">`sy</span>)*<span class="d">60</span>)*U <span class="d">5</span>;<span class="k">neg</span> <span class="d">.002</span>*U <span class="d">5</span>]];  <span class="c">/ a bad price, a sweep, or passive</span>
+  D[<span class="y">`px</span>]:<span class="z">.ptr.tick</span> m*<span class="d">1</span>+D[<span class="y">`sd</span>]*off; q:<span class="d">200f</span>*<span class="d">1</span>+<span class="k">floor</span> U[<span class="d">4</span>]*<span class="d">10</span>; D[<span class="y">`q</span>]:?[D<span class="y">`fat</span>;<span class="d">100</span>*q;q];
+  D[<span class="y">`d</span>]:<span class="d">1000000000</span>+<span class="k">floor</span> U[<span class="d">7</span>]*<span class="d">29e9</span>;                                             <span class="c">/ 1 to 30 seconds to the next event</span>
+  D[<span class="y">`f1</span>]:U[<span class="d">6</span>]&lt;<span class="d">.25</span>; D[<span class="y">`f2</span>]:(U[<span class="d">6</span>]&gt;=<span class="d">.25</span>)&amp;U[<span class="d">6</span>]&lt;<span class="d">.4</span>; D[<span class="y">`cx</span>]:((U[<span class="d">6</span>]&gt;=<span class="d">.4</span>)&amp;U[<span class="d">6</span>]&lt;<span class="d">.7</span>)|U[<span class="d">6</span>]&gt;=<span class="d">.85</span>; D[<span class="y">`am</span>]:(U[<span class="d">6</span>]&gt;=<span class="d">.7</span>)&amp;U[<span class="d">6</span>]&lt;<span class="d">.85</span>;
+  D[<span class="y">`late</span>]:D[<span class="y">`cx</span>]&amp;U[<span class="d">8</span>]&lt;<span class="d">.1</span>; D[<span class="y">`aq</span>]:<span class="d">200f</span>*<span class="d">1</span>+<span class="k">floor</span> U[<span class="d">8</span>]*<span class="d">10</span>; D[<span class="y">`apx</span>]:<span class="z">.ptr.tick</span> D[<span class="y">`px</span>]*<span class="d">1</span>+(D[<span class="y">`sd</span>]*U[<span class="d">9</span>]-<span class="d">.5</span>)*<span class="d">.002</span>;
+  D[<span class="y">`af</span>]:D[<span class="y">`am</span>]&amp;U[<span class="d">9</span>]&lt;<span class="d">.5</span>; D}
+<span class="c">/ gen: the stream. Each order&#x27;s fate adds its follow-ups (fills, cancels and confirms, amends), then the injected</span>
+<span class="c">/ duplicates and crosses, ALGO&#x27;s burst, PORT&#x27;s orders from the optimiser, and PROP&#x27;s kill and unkill; sorted by time</span>
+<span class="z">.ptr.gen</span>:{[] D:<span class="z">.ptr.draws</span>[]; N:<span class="z">.ptr.N</span>; NS:<span class="z">.ptr.NS</span>; d:D<span class="y">`d</span>;
+  X:([] t:D<span class="y">`t</span>; cl:<span class="z">.ptr.CL</span> D<span class="y">`cl</span>; sym:<span class="z">.ptr.SYM</span> D<span class="y">`sy</span>; side:D<span class="y">`sd</span>; qty:D<span class="y">`q</span>; px:D<span class="y">`px</span>; ev:N#<span class="y">`new</span>; oid:<span class="k">til</span> N);   <span class="c">/ the originals</span>
+  A:<span class="k">update</span> qty:D<span class="y">`aq</span>,px:D<span class="y">`apx</span> <span class="k">from</span> X;                                            <span class="c">/ the same orders, as amended</span>
+  b:{[x;i;dt;e] <span class="k">update</span> t:t+dt,ev:e <span class="k">from</span> x i};
+  B:<span class="k">enlist</span> X;
+  i:<span class="k">where</span> D<span class="y">`f1</span>; B,:<span class="k">enlist</span> b[X;i;d i;<span class="y">`fil</span>];
+  i:<span class="k">where</span> D<span class="y">`f2</span>; B,:<span class="k">enlist</span> b[<span class="k">update</span> qty:qty%<span class="d">2</span> <span class="k">from</span> X;i;(d i) <span class="k">div</span> <span class="d">2</span>;<span class="y">`fil</span>]; B,:<span class="k">enlist</span> b[<span class="k">update</span> qty:qty%<span class="d">2</span> <span class="k">from</span> X;i;d i;<span class="y">`fil</span>];
+  i:<span class="k">where</span> D<span class="y">`cx</span>; B,:<span class="k">enlist</span> b[X;i;d i;<span class="y">`cxl</span>];
+  i:<span class="k">where</span> D<span class="y">`late</span>; B,:<span class="k">enlist</span> b[X;i;<span class="d">1000000</span>+d i;<span class="y">`fil</span>];
+  i:<span class="k">where</span> D[<span class="y">`cx</span>]&amp;<span class="k">not</span> D<span class="y">`late</span>; B,:<span class="k">enlist</span> b[X;i;<span class="d">2000000</span>+d i;<span class="y">`cxd</span>];
+  i:<span class="k">where</span> D<span class="y">`am</span>; B,:<span class="k">enlist</span> b[A;i;(d i) <span class="k">div</span> <span class="d">2</span>;<span class="y">`amd</span>];
+  i:<span class="k">where</span> D<span class="y">`af</span>; B,:<span class="k">enlist</span> b[A;i;d i;<span class="y">`fil</span>];
+  i:<span class="k">where</span> D[<span class="y">`am</span>]&amp;<span class="k">not</span> D<span class="y">`af</span>; B,:<span class="k">enlist</span> b[A;i;d i;<span class="y">`cxl</span>]; B,:<span class="k">enlist</span> b[A;i;<span class="d">2000000</span>+d i;<span class="y">`cxd</span>];
+  i:<span class="k">where</span> D<span class="y">`du</span>; B,:<span class="k">enlist</span> <span class="k">update</span> oid:N+oid <span class="k">from</span> b[X;i;<span class="d">50000000</span>;<span class="y">`new</span>];          <span class="c">/ a duplicate, 50ms on</span>
+  i:<span class="k">where</span> D<span class="y">`wa</span>; B,:<span class="k">enlist</span> <span class="k">update</span> side:<span class="k">neg</span> side,oid:(<span class="d">2</span>*N)+oid <span class="k">from</span> b[X;i;<span class="d">100000000</span>;<span class="y">`new</span>];   <span class="c">/ the other side, 100ms on</span>
+  j:<span class="k">til</span> <span class="d">400</span>; bt:(<span class="d">1800</span>*NS)+j*<span class="d">500000</span>; bs:j <span class="k">mod</span> <span class="z">.ptr.NSY</span>; bd:?[<span class="d">0</span>=j <span class="k">mod</span> <span class="d">2</span>;<span class="d">1</span>;-<span class="d">1</span>];   <span class="c">/ ALGO&#x27;s burst: 400 orders in 200ms</span>
+  bpx:<span class="z">.ptr.tick</span> (<span class="z">.ptr.MID</span> ./: bs,&#x27;bt <span class="k">div</span> NS)*<span class="d">1</span>-bd*<span class="d">.001</span>; bq:<span class="d">100f</span>+j <span class="k">div</span> <span class="z">.ptr.NSY</span>;
+  B,:(<span class="z">.ptr.blk</span>[bt;<span class="d">0</span>;bs;bd;bq;bpx;<span class="y">`new</span>;(<span class="d">3</span>*N)+j]; <span class="z">.ptr.blk</span>[bt+<span class="d">5</span>*NS;<span class="d">0</span>;bs;bd;bq;bpx;<span class="y">`cxl</span>;(<span class="d">3</span>*N)+j];
+      <span class="z">.ptr.blk</span>[bt+<span class="d">2000000</span>+<span class="d">5</span>*NS;<span class="d">0</span>;bs;bd;bq;bpx;<span class="y">`cxd</span>;(<span class="d">3</span>*N)+j]);
+  B,:<span class="z">.ptr.portflow</span>[];
+  B,:(<span class="k">update</span> sym:<span class="y">`</span> <span class="k">from</span> <span class="z">.ptr.blk</span>[<span class="k">enlist</span> <span class="d">2400</span>*NS;<span class="d">4</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="y">`kil</span>;-<span class="d">1</span>]; <span class="k">update</span> sym:<span class="y">`</span> <span class="k">from</span> <span class="z">.ptr.blk</span>[<span class="k">enlist</span> <span class="d">2700</span>*NS;<span class="d">4</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="y">`unk</span>;-<span class="d">1</span>]);
+  E:<span class="k">raze</span> B; E:E <span class="k">iasc</span> E<span class="y">`t</span>; E:<span class="k">update</span> t:(<span class="z">.ptr.T</span>-<span class="d">1</span>)&amp;t <span class="k">from</span> E;                     <span class="c">/ stable sort; follow-ups past the close stamped at it</span>
+  (<span class="k">update</span> eid:i <span class="k">from</span> E;<span class="y">`fat</span><span class="y">`bad</span><span class="y">`sweep</span><span class="y">`dup</span><span class="y">`cross</span>!<span class="k">where</span> <span class="k">each</span> D<span class="y">`fat</span><span class="y">`bad</span><span class="y">`sw</span><span class="y">`du</span><span class="y">`wa</span>)}
+<span class="z">.ptr.G</span>:<span class="z">.ptr.gen</span>[]; <span class="z">.ptr.E</span>:<span class="z">.ptr.G</span> <span class="d">0</span>; <span class="z">.ptr.INJ</span>:<span class="z">.ptr.G</span> <span class="d">1</span>;
 <span class="c">/ each order with the NBBO that prevailed when it arrived: an asof join against the quote stream</span>
-.ptr.EQ:aj[`sym`t;.ptr.E;select sym,t:time,bid,ask from .ptr.Q];
+<span class="z">.ptr.EQ</span>:<span class="k">aj</span>[<span class="y">`sym</span><span class="y">`t</span>;<span class="z">.ptr.E</span>;<span class="k">select</span> sym,t:time,bid,ask <span class="k">from</span> <span class="z">.ptr.Q</span>];
 
 <span class="c">/ ======================= limits: per client, per name =======================</span>
-.ptr.RS:`ok`kill`rate`qty`notional`collar`dup`cross`pos`gross`net`credit`factor`liquidity`unknown;
-.ptr.LIM:`maxq`maxn`coll`posl`poss`gross`net`cred`fact`liq`rate`dupw`ratew!(
-  25000 25000 25000 25000 25000 1e5;                                           <span class="c">/ shares per order</span>
-  2e6 2e6 3e6 7e5 2e6 1e7;                                                     <span class="c">/ notional per order</span>
-  .ptr.NSY#.025;                                                               <span class="c">/ price collar, fraction of NBBO mid, per name</span>
-  6e6 6.5e6 2.7e6 3.2e6 4e6 1.5e8;                                             <span class="c">/ long $ per name, worst case: PORT&#x27;s is 30% of NAV</span>
-  6e6 6.5e6 2.7e6 3.2e6 4e6 1;                                                 <span class="c">/ short $ per name: PORT is long-only</span>
-  2.3e7 2.45e7 1.3e7 1.5e7 1.8e7 5.5e8;                                        <span class="c">/ gross: positions plus open orders, $</span>
-  1.15e7 4.2e6 4.5e6 1.2e7 7e6 5.5e8;                                          <span class="c">/ net, $</span>
-  3.8e6 3.3e6 2.4e6 2e6 2.8e6 3e7;                                             <span class="c">/ credit: open-order notional, $</span>
-  2.38e5 1.5e5 1.14e5 1.8e5 1.3e5 9e6;                                         <span class="c">/ factor: one-day sigma of B F B&#x27; + D, $</span>
-  .01 .01 .01 .01 .01 .4;                                                      <span class="c">/ liquidity: days to liquidate at 10% of ADV</span>
-  100 50 50 50 50 50;                                                          <span class="c">/ messages per trailing second</span>
-  1000000000;1000000000)                                                       <span class="c">/ duplicate and throttle windows, ns</span>
+<span class="z">.ptr.RS</span>:<span class="y">`ok</span><span class="y">`kill</span><span class="y">`rate</span><span class="y">`qty</span><span class="y">`notional</span><span class="y">`collar</span><span class="y">`dup</span><span class="y">`cross</span><span class="y">`pos</span><span class="y">`gross</span><span class="y">`net</span><span class="y">`credit</span><span class="y">`factor</span><span class="y">`liquidity</span><span class="y">`unknown</span>;
+<span class="z">.ptr.LIM</span>:<span class="y">`maxq</span><span class="y">`maxn</span><span class="y">`coll</span><span class="y">`posl</span><span class="y">`poss</span><span class="y">`gross</span><span class="y">`net</span><span class="y">`cred</span><span class="y">`fact</span><span class="y">`liq</span><span class="y">`rate</span><span class="y">`dupw</span><span class="y">`ratew</span>!(
+  <span class="d">25000</span> <span class="d">25000</span> <span class="d">25000</span> <span class="d">25000</span> <span class="d">25000</span> <span class="d">1e5</span>;                                           <span class="c">/ shares per order</span>
+  <span class="d">2e6</span> <span class="d">2e6</span> <span class="d">3e6</span> <span class="d">7e5</span> <span class="d">2e6</span> <span class="d">1e7</span>;                                                     <span class="c">/ notional per order</span>
+  <span class="z">.ptr.NSY</span>#<span class="d">.025</span>;                                                               <span class="c">/ price collar, fraction of NBBO mid, per name</span>
+  <span class="d">6e6</span> <span class="d">6.5e6</span> <span class="d">2.7e6</span> <span class="d">3.2e6</span> <span class="d">4e6</span> <span class="d">1.5e8</span>;                                             <span class="c">/ long $ per name, worst case: PORT&#x27;s is 30% of NAV</span>
+  <span class="d">6e6</span> <span class="d">6.5e6</span> <span class="d">2.7e6</span> <span class="d">3.2e6</span> <span class="d">4e6</span> <span class="d">1</span>;                                                 <span class="c">/ short $ per name: PORT is long-only</span>
+  <span class="d">2.3e7</span> <span class="d">2.45e7</span> <span class="d">1.3e7</span> <span class="d">1.5e7</span> <span class="d">1.8e7</span> <span class="d">5.5e8</span>;                                        <span class="c">/ gross: positions plus open orders, $</span>
+  <span class="d">1.15e7</span> <span class="d">4.2e6</span> <span class="d">4.5e6</span> <span class="d">1.2e7</span> <span class="d">7e6</span> <span class="d">5.5e8</span>;                                          <span class="c">/ net, $</span>
+  <span class="d">3.8e6</span> <span class="d">3.3e6</span> <span class="d">2.4e6</span> <span class="d">2e6</span> <span class="d">2.8e6</span> <span class="d">3e7</span>;                                             <span class="c">/ credit: open-order notional, $</span>
+  <span class="d">2.38e5</span> <span class="d">1.5e5</span> <span class="d">1.14e5</span> <span class="d">1.8e5</span> <span class="d">1.3e5</span> <span class="d">9e6</span>;                                         <span class="c">/ factor: one-day sigma of B F B&#x27; + D, $</span>
+  <span class="d">.01</span> <span class="d">.01</span> <span class="d">.01</span> <span class="d">.01</span> <span class="d">.01</span> <span class="d">.4</span>;                                                      <span class="c">/ liquidity: days to liquidate at 10% of ADV</span>
+  <span class="d">100</span> <span class="d">50</span> <span class="d">50</span> <span class="d">50</span> <span class="d">50</span> <span class="d">50</span>;                                                          <span class="c">/ messages per trailing second</span>
+  <span class="d">1000000000</span>;<span class="d">1000000000</span>)                                                       <span class="c">/ duplicate and throttle windows, ns</span>
 
 <span class="c">/ ======================= state: positions, reservations, open orders =======================</span>
-.ptr.OS:([oid:`long$()] c:`long$(); s:`long$(); sd:`long$(); rem:`float$(); px:`float$(); live:`boolean$(); rsv:`boolean$());
-.ptr.reset:{[L;cons] `.ptr.L set L; `.ptr.cons set cons; z:(.ptr.NCL;.ptr.NSY)#0f;
-  `.ptr.pos set .ptr.POS0; `.ptr.rb set z; `.ptr.rs set z; `.ptr.rn set .ptr.NCL#0f;
-  `.ptr.O set .ptr.OS; `.ptr.K set .ptr.OS; `.ptr.kill set .ptr.NCL#0b;
-  `.ptr.M set .ptr.NCL#enlist`long$(); `.ptr.RC set ([] c:`long$(); t:`long$(); s:`long$(); sd:`long$(); qt:`float$(); px:`float$());}
-.ptr.row:{[tb;k] (enlist[`oid]!enlist k),tb k}                                 <span class="c">/ a keyed row as a dict, key included</span>
-.ptr.res:{[o;sg] $[1=o`sd;.[`.ptr.rb;(o`c;o`s);+;sg*o`rem];.[`.ptr.rs;(o`c;o`s);+;sg*o`rem]];
-  @[`.ptr.rn;o`c;+;sg*(o`rem)*o`px];}                                          <span class="c">/ sg 1 reserves, -1 releases</span>
+<span class="c">/ an open order, keyed on oid: client, name, side, shares remaining, price; live until a cancel is requested,</span>
+<span class="c">/ rsv while its exposure is reserved (under the optimistic policy a cancel request releases it)</span>
+<span class="z">.ptr.OS</span>:([oid:<span class="y">`long</span>$()] c:<span class="y">`long</span>$(); s:<span class="y">`long</span>$(); sd:<span class="y">`long</span>$(); rem:<span class="y">`float</span>$(); px:<span class="y">`float</span>$(); live:<span class="y">`boolean</span>$(); rsv:<span class="y">`boolean</span>$());
+<span class="c">/ reset: a clean state for a run. pos positions in shares; rb and rs reserved buy and sell shares; rn reserved $;</span>
+<span class="c">/ O open orders; K orders parked by the kill switch; M message times per client (the throttle); RC recent orders (dups)</span>
+<span class="z">.ptr.reset</span>:{[L;cons] <span class="y">`.ptr.L</span> <span class="k">set</span> L; <span class="y">`.ptr.cons</span> <span class="k">set</span> cons; z:(<span class="z">.ptr.NCL</span>;<span class="z">.ptr.NSY</span>)#<span class="d">0f</span>;
+  <span class="y">`.ptr.pos</span> <span class="k">set</span> <span class="z">.ptr.POS0</span>; <span class="y">`.ptr.rb</span> <span class="k">set</span> z; <span class="y">`.ptr.rs</span> <span class="k">set</span> z; <span class="y">`.ptr.rn</span> <span class="k">set</span> <span class="z">.ptr.NCL</span>#<span class="d">0f</span>;
+  <span class="y">`.ptr.O</span> <span class="k">set</span> <span class="z">.ptr.OS</span>; <span class="y">`.ptr.K</span> <span class="k">set</span> <span class="z">.ptr.OS</span>; <span class="y">`.ptr.kill</span> <span class="k">set</span> <span class="z">.ptr.NCL</span>#<span class="d">0b</span>;
+  <span class="y">`.ptr.M</span> <span class="k">set</span> <span class="z">.ptr.NCL</span>#<span class="k">enlist</span><span class="y">`long</span>$(); <span class="y">`.ptr.RC</span> <span class="k">set</span> ([] c:<span class="y">`long</span>$(); t:<span class="y">`long</span>$(); s:<span class="y">`long</span>$(); sd:<span class="y">`long</span>$(); qt:<span class="y">`float</span>$(); px:<span class="y">`float</span>$());}
+<span class="z">.ptr.row</span>:{[tb;k] (<span class="k">enlist</span>[<span class="y">`oid</span>]!<span class="k">enlist</span> k),tb k}                                 <span class="c">/ a keyed row as a dict, key included</span>
+<span class="z">.ptr.res</span>:{[o;sg] $[<span class="d">1</span>=o<span class="y">`sd</span>;.[<span class="y">`.ptr.rb</span>;(o<span class="y">`c</span>;o<span class="y">`s</span>);+;sg*o<span class="y">`rem</span>];.[<span class="y">`.ptr.rs</span>;(o<span class="y">`c</span>;o<span class="y">`s</span>);+;sg*o<span class="y">`rem</span>]];
+  @[<span class="y">`.ptr.rn</span>;o<span class="y">`c</span>;+;sg*(o<span class="y">`rem</span>)*o<span class="y">`px</span>];}                                          <span class="c">/ sg 1 reserves, -1 releases</span>
 
 <span class="c">/ ======================= the engine: one handler per event =======================</span>
-.ptr.out:{[ok;r;m;v;l;h;u] `ok`rsn`msk`val`lim`hid`u!(ok;r;m;&quot;f&quot;$v;&quot;f&quot;$l;&quot;f&quot;$h;u)}
-.ptr.pass:.ptr.out[1b;0;0;0;0;0;6#0n]; .ptr.unk:.ptr.out[0b;14;0;0;0;0;6#0n];
-.ptr.on:{[e] tt:e`t; ci:.ptr.CL?e`cl; ev:e`ev; kk:e`oid;
-  if[ev in`new`amd`cxl; @[`.ptr.M;ci;{[x;y;t] (x where x&gt;y),t}[;tt-.ptr.L`ratew;tt]]];
-  $[ev=`kil;.ptr.onkil ci;
-    ev=`unk;[@[`.ptr.kill;ci;:;0b]; .ptr.pass];
-    ev=`fil;.ptr.onfil[kk;e`qty];
-    ev=`cxd;.ptr.oncxd kk;
-    ev=`cxl;.ptr.oncxl kk;
-    .ptr.check e]}
-.ptr.onkil:{[ci] @[`.ptr.kill;ci;:;1b];                                        <span class="c">/ the mass cancel: park the orders, still reserved,</span>
-  `.ptr.K set .ptr.K,update live:0b from select from .ptr.O where c=ci;          <span class="c">/ since they can fill until the venue confirms</span>
-  `.ptr.O set delete from .ptr.O where c=ci; .ptr.pass}
-.ptr.onfil:{[kk;qq] o:.ptr.row[.ptr.K;kk];
-  if[not null o`c; f:qq&amp;o`rem; .[`.ptr.pos;(o`c;o`s);+;f*o`sd];               <span class="c">/ the venue filled it before the mass cancel landed</span>
-    if[o`rsv; .ptr.res[o;-1]]; o[`rem]-:f; if[o`rsv; .ptr.res[o;1]];
-    $[0&gt;=o`rem;[if[o`rsv; .ptr.res[o;-1]]; `.ptr.K set delete from .ptr.K where oid=kk];`.ptr.K upsert o]; :.ptr.pass];   <span class="c">/ done: release, forget</span>
-  o:.ptr.row[.ptr.O;kk]; if[null o`c; :.ptr.unk];                              <span class="c">/ never reached the venue</span>
-  f:qq&amp;o`rem; .[`.ptr.pos;(o`c;o`s);+;f*o`sd];
-  if[o`rsv; .ptr.res[o;-1]]; o[`rem]-:f; if[o`rsv; .ptr.res[o;1]];
-  $[0&gt;=o`rem;[if[o`rsv; .ptr.res[o;-1]]; `.ptr.O set delete from .ptr.O where oid=kk];`.ptr.O upsert o];
-  .ptr.pass}
-.ptr.oncxd:{[kk] o:.ptr.row[.ptr.K;kk];                                        <span class="c">/ the mass cancel confirmed: release, forget</span>
-  if[not null o`c; if[o`rsv; .ptr.res[o;-1]]; `.ptr.K set delete from .ptr.K where oid=kk; :.ptr.pass];
-  o:.ptr.row[.ptr.O;kk]; if[null o`c; :.ptr.unk];
-  if[o`rsv; .ptr.res[o;-1]]; `.ptr.O set delete from .ptr.O where oid=kk; .ptr.pass}
-.ptr.oncxl:{[kk] o:.ptr.row[.ptr.O;kk]; if[(null o`c)|not o`live; :.ptr.unk];
-  o[`live]:0b; if[not .ptr.cons; .ptr.res[o;-1]; o[`rsv]:0b];                  <span class="c">/ optimistic: release on the request</span>
-  `.ptr.O upsert o; .ptr.pass}
+<span class="c">/ every handler answers with one row: accepted, the first reason, a bit mask of every failure, the first failure&#x27;s</span>
+<span class="c">/ value and limit, $ working but not reserved, and the utilisation of each book limit</span>
+<span class="z">.ptr.out</span>:{[ok;r;m;v;l;h;u] <span class="y">`ok</span><span class="y">`rsn</span><span class="y">`msk</span><span class="y">`val</span><span class="y">`lim</span><span class="y">`hid</span><span class="y">`u</span>!(ok;r;m;<span class="s">&quot;f&quot;</span>$v;<span class="s">&quot;f&quot;</span>$l;<span class="s">&quot;f&quot;</span>$h;u)}
+<span class="z">.ptr.pass</span>:<span class="z">.ptr.out</span>[<span class="d">1b</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">6</span>#<span class="d">0n</span>]; <span class="z">.ptr.unk</span>:<span class="z">.ptr.out</span>[<span class="d">0b</span>;<span class="d">14</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">6</span>#<span class="d">0n</span>];
+<span class="c">/ on: one event in, one decision out. new and amd go through the checks; fills, cancels and the kill switch move state</span>
+<span class="z">.ptr.on</span>:{[e] tt:e<span class="y">`t</span>; ci:<span class="z">.ptr.CL</span>?e<span class="y">`cl</span>; ev:e<span class="y">`ev</span>; kk:e<span class="y">`oid</span>;
+  <span class="k">if</span>[ev <span class="k">in</span><span class="y">`new</span><span class="y">`amd</span><span class="y">`cxl</span>; @[<span class="y">`.ptr.M</span>;ci;{[x;y;t] (x <span class="k">where</span> x&gt;y),t}[;tt-<span class="z">.ptr.L</span><span class="y">`ratew</span>;tt]]];
+  $[ev=<span class="y">`kil</span>;<span class="z">.ptr.onkil</span> ci;
+    ev=<span class="y">`unk</span>;[@[<span class="y">`.ptr.kill</span>;ci;:;<span class="d">0b</span>]; <span class="z">.ptr.pass</span>];
+    ev=<span class="y">`fil</span>;<span class="z">.ptr.onfil</span>[kk;e<span class="y">`qty</span>];
+    ev=<span class="y">`cxd</span>;<span class="z">.ptr.oncxd</span> kk;
+    ev=<span class="y">`cxl</span>;<span class="z">.ptr.oncxl</span> kk;
+    <span class="z">.ptr.check</span> e]}
+<span class="z">.ptr.onkil</span>:{[ci] @[<span class="y">`.ptr.kill</span>;ci;:;<span class="d">1b</span>];                                        <span class="c">/ the mass cancel: park the orders, still reserved,</span>
+  <span class="y">`.ptr.K</span> <span class="k">set</span> <span class="z">.ptr.K</span>,<span class="k">update</span> live:<span class="d">0b</span> <span class="k">from</span> <span class="k">select</span> <span class="k">from</span> <span class="z">.ptr.O</span> <span class="k">where</span> c=ci;          <span class="c">/ since they can fill until the venue confirms</span>
+  <span class="y">`.ptr.O</span> <span class="k">set</span> <span class="k">delete</span> <span class="k">from</span> <span class="z">.ptr.O</span> <span class="k">where</span> c=ci; <span class="z">.ptr.pass</span>}
+<span class="z">.ptr.onfil</span>:{[kk;qq] o:<span class="z">.ptr.row</span>[<span class="z">.ptr.K</span>;kk];
+  <span class="k">if</span>[<span class="k">not</span> <span class="k">null</span> o<span class="y">`c</span>; f:qq&amp;o<span class="y">`rem</span>; .[<span class="y">`.ptr.pos</span>;(o<span class="y">`c</span>;o<span class="y">`s</span>);+;f*o<span class="y">`sd</span>];               <span class="c">/ the venue filled it before the mass cancel landed</span>
+    <span class="k">if</span>[o<span class="y">`rsv</span>; <span class="z">.ptr.res</span>[o;-<span class="d">1</span>]]; o[<span class="y">`rem</span>]-:f; <span class="k">if</span>[o<span class="y">`rsv</span>; <span class="z">.ptr.res</span>[o;<span class="d">1</span>]];
+    $[<span class="d">0</span>&gt;=o<span class="y">`rem</span>;[<span class="k">if</span>[o<span class="y">`rsv</span>; <span class="z">.ptr.res</span>[o;-<span class="d">1</span>]]; <span class="y">`.ptr.K</span> <span class="k">set</span> <span class="k">delete</span> <span class="k">from</span> <span class="z">.ptr.K</span> <span class="k">where</span> oid=kk];<span class="y">`.ptr.K</span> <span class="k">upsert</span> o]; :<span class="z">.ptr.pass</span>];   <span class="c">/ done: release, forget</span>
+  o:<span class="z">.ptr.row</span>[<span class="z">.ptr.O</span>;kk]; <span class="k">if</span>[<span class="k">null</span> o<span class="y">`c</span>; :<span class="z">.ptr.unk</span>];                              <span class="c">/ never reached the venue</span>
+  f:qq&amp;o<span class="y">`rem</span>; .[<span class="y">`.ptr.pos</span>;(o<span class="y">`c</span>;o<span class="y">`s</span>);+;f*o<span class="y">`sd</span>];
+  <span class="k">if</span>[o<span class="y">`rsv</span>; <span class="z">.ptr.res</span>[o;-<span class="d">1</span>]]; o[<span class="y">`rem</span>]-:f; <span class="k">if</span>[o<span class="y">`rsv</span>; <span class="z">.ptr.res</span>[o;<span class="d">1</span>]];
+  $[<span class="d">0</span>&gt;=o<span class="y">`rem</span>;[<span class="k">if</span>[o<span class="y">`rsv</span>; <span class="z">.ptr.res</span>[o;-<span class="d">1</span>]]; <span class="y">`.ptr.O</span> <span class="k">set</span> <span class="k">delete</span> <span class="k">from</span> <span class="z">.ptr.O</span> <span class="k">where</span> oid=kk];<span class="y">`.ptr.O</span> <span class="k">upsert</span> o];
+  <span class="z">.ptr.pass</span>}
+<span class="z">.ptr.oncxd</span>:{[kk] o:<span class="z">.ptr.row</span>[<span class="z">.ptr.K</span>;kk];                                        <span class="c">/ the mass cancel confirmed: release, forget</span>
+  <span class="k">if</span>[<span class="k">not</span> <span class="k">null</span> o<span class="y">`c</span>; <span class="k">if</span>[o<span class="y">`rsv</span>; <span class="z">.ptr.res</span>[o;-<span class="d">1</span>]]; <span class="y">`.ptr.K</span> <span class="k">set</span> <span class="k">delete</span> <span class="k">from</span> <span class="z">.ptr.K</span> <span class="k">where</span> oid=kk; :<span class="z">.ptr.pass</span>];
+  o:<span class="z">.ptr.row</span>[<span class="z">.ptr.O</span>;kk]; <span class="k">if</span>[<span class="k">null</span> o<span class="y">`c</span>; :<span class="z">.ptr.unk</span>];
+  <span class="k">if</span>[o<span class="y">`rsv</span>; <span class="z">.ptr.res</span>[o;-<span class="d">1</span>]]; <span class="y">`.ptr.O</span> <span class="k">set</span> <span class="k">delete</span> <span class="k">from</span> <span class="z">.ptr.O</span> <span class="k">where</span> oid=kk; <span class="z">.ptr.pass</span>}
+<span class="z">.ptr.oncxl</span>:{[kk] o:<span class="z">.ptr.row</span>[<span class="z">.ptr.O</span>;kk]; <span class="k">if</span>[(<span class="k">null</span> o<span class="y">`c</span>)|<span class="k">not</span> o<span class="y">`live</span>; :<span class="z">.ptr.unk</span>];
+  o[<span class="y">`live</span>]:<span class="d">0b</span>; <span class="k">if</span>[<span class="k">not</span> <span class="z">.ptr.cons</span>; <span class="z">.ptr.res</span>[o;-<span class="d">1</span>]; o[<span class="y">`rsv</span>]:<span class="d">0b</span>];                  <span class="c">/ optimistic: release on the request</span>
+  <span class="y">`.ptr.O</span> <span class="k">upsert</span> o; <span class="z">.ptr.pass</span>}
 
 <span class="c">/ the exposures an order would leave: worst-case $ long and short in the name, gross, net, credit, factor sigma, liquidity</span>
-.ptr.expo:{[ci;si;dd;dq;dn;k] mids:.ptr.MID[;k]; mid:mids si;
-  lq:(.ptr.pos[ci;si]+.ptr.rb[ci;si])+$[dd=1;dq;0f]; sq:neg (.ptr.pos[ci;si]-.ptr.rs[ci;si])-$[dd=-1;dq;0f];   <span class="c">/ worst-case shares</span>
-  x:(((.ptr.pos ci)+.ptr.rb ci)-.ptr.rs ci)*mids; x[si]+:dd*dn;                  <span class="c">/ dollars per name, the order filled</span>
-  (lq*mid;sq*mid;((abs[.ptr.pos ci] mmu mids)+.ptr.rn ci)+dn;abs ((((.ptr.pos ci)+.ptr.rb ci)-.ptr.rs ci) mmu mids)+dd*dn;.ptr.rn[ci]+dn;
-   .ptr.frisk x;(lq|sq)%.1*.ptr.ADV si)}                                        <span class="c">/ the last: days to liquidate at 10% of ADV</span>
+<span class="z">.ptr.expo</span>:{[ci;si;dd;dq;dn;k] mids:<span class="z">.ptr.MID</span>[;k]; mid:mids si;
+  lq:(<span class="z">.ptr.pos</span>[ci;si]+<span class="z">.ptr.rb</span>[ci;si])+$[dd=<span class="d">1</span>;dq;<span class="d">0f</span>]; sq:<span class="k">neg</span> (<span class="z">.ptr.pos</span>[ci;si]-<span class="z">.ptr.rs</span>[ci;si])-$[dd=-<span class="d">1</span>;dq;<span class="d">0f</span>];   <span class="c">/ worst-case shares</span>
+  x:(((<span class="z">.ptr.pos</span> ci)+<span class="z">.ptr.rb</span> ci)-<span class="z">.ptr.rs</span> ci)*mids; x[si]+:dd*dn;                  <span class="c">/ dollars per name, the order filled</span>
+  (lq*mid;sq*mid;((<span class="k">abs</span>[<span class="z">.ptr.pos</span> ci] <span class="k">mmu</span> mids)+<span class="z">.ptr.rn</span> ci)+dn;<span class="k">abs</span> ((((<span class="z">.ptr.pos</span> ci)+<span class="z">.ptr.rb</span> ci)-<span class="z">.ptr.rs</span> ci) <span class="k">mmu</span> mids)+dd*dn;<span class="z">.ptr.rn</span>[ci]+dn;
+   <span class="z">.ptr.frisk</span> x;(lq|sq)%<span class="d">.1</span>*<span class="z">.ptr.ADV</span> si)}                                        <span class="c">/ the last: days to liquidate at 10% of ADV</span>
 <span class="c">/ the checks, in order; the first failure is the reason, every failure goes in the mask</span>
-.ptr.check:{[e] tt:e`t; ci:.ptr.CL?e`cl; si:.ptr.SYM?e`sym; dd:e`side; qq:e`qty; pp:e`px; ev:e`ev; kk:e`oid; L:.ptr.L; o:();
-  if[ev=`amd; o:.ptr.row[.ptr.O;kk]; if[(null o`c)|(not o`live)|not (o`c`s`sd)~(ci;si;dd); :.ptr.unk]];   <span class="c">/ an amend must match its order</span>
-  dq:$[ev=`amd;qq-o`rem;qq]; dn:$[ev=`amd;(qq*pp)-(o`rem)*o`px;qq*pp]; f:();
-  if[.ptr.kill ci; f,:enlist(1;1f;0f)];
-  if[(n:count .ptr.M ci)&gt;L[`rate] ci; f,:enlist(2;n;L[`rate] ci)];
-  if[qq&gt;L[`maxq] ci; f,:enlist(3;qq;L[`maxq] ci)];
-  if[(qq*pp)&gt;L[`maxn] ci; f,:enlist(4;qq*pp;L[`maxn] ci)];
-  if[(null dv)|(dv:abs -1+pp%.ptr.MID[si;tt div .ptr.NS])&gt;L[`coll] si; f,:enlist(5;dv;L[`coll] si)];   <span class="c">/ no valid reference price: fail closed</span>
-  if[ev=`new; if[count select from .ptr.RC where c=ci,t&gt;tt-L`dupw,s=si,sd=dd,qt=qq,px=pp; f,:enlist(6;1f;0f)]];
-  h:exec sum rem*px from .ptr.O where c=ci,not rsv;                            <span class="c">/ working at the venue, not reserved</span>
-  w:select from (0!.ptr.O) where oid&lt;&gt;kk,c=ci,s=si,live,sd=neg dd,0&lt;=dd*pp-px;   <span class="c">/ crosses: buy at or above, sell at or below</span>
-  if[count w; f,:enlist(7;first w`px;pp)];
-  x:.ptr.expo[ci;si;dd;dq;dn;tt div .ptr.NS]; lm:L[`gross`net`cred`fact`liq][;ci];
-  $[x[0]&gt;L[`posl] ci;f,:enlist(8;x 0;L[`posl] ci);x[1]&gt;L[`poss] ci;f,:enlist(8;x 1;L[`poss] ci);::];
-  f,:raze {[x;lm;j] $[x[j]&gt;lm j;enlist(9+j;x j;lm j);()]}[2_x;lm] each til 5;
-  u:((x[0]%L[`posl] ci)|x[1]%L[`poss] ci),(2_x)%lm;
-  s0:.ptr.frisk (((.ptr.pos ci)+.ptr.rb ci)-.ptr.rs ci)*.ptr.MID[;tt div .ptr.NS];   <span class="c">/ the book&#x27;s sigma without the order</span>
-  f:f where not (f[;0]=12)&amp;x[5]&lt;s0;                                            <span class="c">/ trading down: an order that lowers sigma passes the factor limit</span>
-  if[$[ev=`amd;(qq&lt;=o`rem)&amp;pp=o`px;0b]; f:f where f[;0] in 1 2];              <span class="c">/ risk-reducing amend: only the kill switch and the throttle stop it</span>
-  if[count f; r:first f; :.ptr.out[0b;r 0;sum `long$2 xexp f[;0];r 1;r 2;h;u]];
-  $[ev=`new;[o:`oid`c`s`sd`rem`px`live`rsv!(kk;ci;si;dd;qq;pp;1b;1b); .ptr.res[o;1]; `.ptr.O upsert o;
-      `.ptr.RC set (select from .ptr.RC where t&gt;tt-L`dupw),([] c:enlist ci; t:enlist tt; s:enlist si; sd:enlist dd; qt:enlist qq; px:enlist pp)];
-    [.ptr.res[o;-1]; o[`rem]:qq; o[`px]:pp; .ptr.res[o;1]; `.ptr.O upsert o]];
-  .ptr.out[1b;0;0;0;0;h;u]}
+<span class="z">.ptr.check</span>:{[e] tt:e<span class="y">`t</span>; ci:<span class="z">.ptr.CL</span>?e<span class="y">`cl</span>; si:<span class="z">.ptr.SYM</span>?e<span class="y">`sym</span>; dd:e<span class="y">`side</span>; qq:e<span class="y">`qty</span>; pp:e<span class="y">`px</span>; ev:e<span class="y">`ev</span>; kk:e<span class="y">`oid</span>; L:<span class="z">.ptr.L</span>; o:();
+  <span class="k">if</span>[ev=<span class="y">`amd</span>; o:<span class="z">.ptr.row</span>[<span class="z">.ptr.O</span>;kk]; <span class="k">if</span>[(<span class="k">null</span> o<span class="y">`c</span>)|(<span class="k">not</span> o<span class="y">`live</span>)|<span class="k">not</span> (o<span class="y">`c</span><span class="y">`s</span><span class="y">`sd</span>)~(ci;si;dd); :<span class="z">.ptr.unk</span>]];   <span class="c">/ an amend must match its order</span>
+  dq:$[ev=<span class="y">`amd</span>;qq-o<span class="y">`rem</span>;qq]; dn:$[ev=<span class="y">`amd</span>;(qq*pp)-(o<span class="y">`rem</span>)*o<span class="y">`px</span>;qq*pp]; f:();
+  <span class="k">if</span>[<span class="z">.ptr.kill</span> ci; f,:<span class="k">enlist</span>(<span class="d">1</span>;<span class="d">1f</span>;<span class="d">0f</span>)];   <span class="c">/ 1 kill: the client is switched off</span>
+  <span class="k">if</span>[(n:<span class="k">count</span> <span class="z">.ptr.M</span> ci)&gt;L[<span class="y">`rate</span>] ci; f,:<span class="k">enlist</span>(<span class="d">2</span>;n;L[<span class="y">`rate</span>] ci)];   <span class="c">/ 2 rate: messages in the trailing second</span>
+  <span class="k">if</span>[qq&gt;L[<span class="y">`maxq</span>] ci; f,:<span class="k">enlist</span>(<span class="d">3</span>;qq;L[<span class="y">`maxq</span>] ci)];   <span class="c">/ 3 qty: shares in one order</span>
+  <span class="k">if</span>[(qq*pp)&gt;L[<span class="y">`maxn</span>] ci; f,:<span class="k">enlist</span>(<span class="d">4</span>;qq*pp;L[<span class="y">`maxn</span>] ci)];   <span class="c">/ 4 notional: dollars in one order</span>
+  <span class="k">if</span>[(<span class="k">null</span> dv)|(dv:<span class="k">abs</span> -<span class="d">1</span>+pp%<span class="z">.ptr.MID</span>[si;tt <span class="k">div</span> <span class="z">.ptr.NS</span>])&gt;L[<span class="y">`coll</span>] si; f,:<span class="k">enlist</span>(<span class="d">5</span>;dv;L[<span class="y">`coll</span>] si)];   <span class="c">/ no valid reference price: fail closed</span>
+  <span class="k">if</span>[ev=<span class="y">`new</span>; <span class="k">if</span>[<span class="k">count</span> <span class="k">select</span> <span class="k">from</span> <span class="z">.ptr.RC</span> <span class="k">where</span> c=ci,t&gt;tt-L<span class="y">`dupw</span>,s=si,sd=dd,qt=qq,px=pp; f,:<span class="k">enlist</span>(<span class="d">6</span>;<span class="d">1f</span>;<span class="d">0f</span>)]];
+  h:<span class="k">exec</span> <span class="k">sum</span> rem*px <span class="k">from</span> <span class="z">.ptr.O</span> <span class="k">where</span> c=ci,<span class="k">not</span> rsv;                            <span class="c">/ working at the venue, not reserved</span>
+  w:<span class="k">select</span> <span class="k">from</span> (<span class="d">0</span>!<span class="z">.ptr.O</span>) <span class="k">where</span> oid&lt;&gt;kk,c=ci,s=si,live,sd=<span class="k">neg</span> dd,<span class="d">0</span>&lt;=dd*pp-px;   <span class="c">/ crosses: buy at or above, sell at or below</span>
+  <span class="k">if</span>[<span class="k">count</span> w; f,:<span class="k">enlist</span>(<span class="d">7</span>;<span class="k">first</span> w<span class="y">`px</span>;pp)];   <span class="c">/ 7 cross: it would trade against the client&#x27;s own order</span>
+  x:<span class="z">.ptr.expo</span>[ci;si;dd;dq;dn;tt <span class="k">div</span> <span class="z">.ptr.NS</span>]; lm:L[<span class="y">`gross</span><span class="y">`net</span><span class="y">`cred</span><span class="y">`fact</span><span class="y">`liq</span>][;ci];   <span class="c">/ the book as if the order filled</span>
+  $[x[<span class="d">0</span>]&gt;L[<span class="y">`posl</span>] ci;f,:<span class="k">enlist</span>(<span class="d">8</span>;x <span class="d">0</span>;L[<span class="y">`posl</span>] ci);x[<span class="d">1</span>]&gt;L[<span class="y">`poss</span>] ci;f,:<span class="k">enlist</span>(<span class="d">8</span>;x <span class="d">1</span>;L[<span class="y">`poss</span>] ci);::];   <span class="c">/ 8 pos: long or short $ in the name</span>
+  f,:<span class="k">raze</span> {[x;lm;j] $[x[j]&gt;lm j;<span class="k">enlist</span>(<span class="d">9</span>+j;x j;lm j);()]}[2_x;lm] <span class="k">each</span> <span class="k">til</span> <span class="d">5</span>;   <span class="c">/ 9 to 13: gross, net, credit, factor, liquidity</span>
+  u:((x[<span class="d">0</span>]%L[<span class="y">`posl</span>] ci)|x[<span class="d">1</span>]%L[<span class="y">`poss</span>] ci),(2_x)%lm;   <span class="c">/ utilisation of each limit, for the dashboard</span>
+  s0:<span class="z">.ptr.frisk</span> (((<span class="z">.ptr.pos</span> ci)+<span class="z">.ptr.rb</span> ci)-<span class="z">.ptr.rs</span> ci)*<span class="z">.ptr.MID</span>[;tt <span class="k">div</span> <span class="z">.ptr.NS</span>];   <span class="c">/ the book&#x27;s sigma without the order</span>
+  f:f <span class="k">where</span> <span class="k">not</span> (f[;<span class="d">0</span>]=<span class="d">12</span>)&amp;x[<span class="d">5</span>]&lt;s0;                                            <span class="c">/ trading down: an order that lowers sigma passes the factor limit</span>
+  <span class="k">if</span>[$[ev=<span class="y">`amd</span>;(qq&lt;=o<span class="y">`rem</span>)&amp;pp=o<span class="y">`px</span>;<span class="d">0b</span>]; f:f <span class="k">where</span> f[;<span class="d">0</span>] <span class="k">in</span> <span class="d">1</span> <span class="d">2</span>];              <span class="c">/ risk-reducing amend: only the kill switch and the throttle stop it</span>
+  <span class="k">if</span>[<span class="k">count</span> f; r:<span class="k">first</span> f; :<span class="z">.ptr.out</span>[<span class="d">0b</span>;r <span class="d">0</span>;<span class="k">sum</span> <span class="y">`long</span>$<span class="d">2</span> <span class="k">xexp</span> f[;<span class="d">0</span>];r <span class="d">1</span>;r <span class="d">2</span>;h;u]];   <span class="c">/ refused: nothing is reserved</span>
+  $[ev=<span class="y">`new</span>;[o:<span class="y">`oid</span><span class="y">`c</span><span class="y">`s</span><span class="y">`sd</span><span class="y">`rem</span><span class="y">`px</span><span class="y">`live</span><span class="y">`rsv</span>!(kk;ci;si;dd;qq;pp;<span class="d">1b</span>;<span class="d">1b</span>); <span class="z">.ptr.res</span>[o;<span class="d">1</span>]; <span class="y">`.ptr.O</span> <span class="k">upsert</span> o;   <span class="c">/ accepted: a new order reserves and opens</span>
+      <span class="y">`.ptr.RC</span> <span class="k">set</span> (<span class="k">select</span> <span class="k">from</span> <span class="z">.ptr.RC</span> <span class="k">where</span> t&gt;tt-L<span class="y">`dupw</span>),([] c:<span class="k">enlist</span> ci; t:<span class="k">enlist</span> tt; s:<span class="k">enlist</span> si; sd:<span class="k">enlist</span> dd; qt:<span class="k">enlist</span> qq; px:<span class="k">enlist</span> pp)];
+    [<span class="z">.ptr.res</span>[o;-<span class="d">1</span>]; o[<span class="y">`rem</span>]:qq; o[<span class="y">`px</span>]:pp; <span class="z">.ptr.res</span>[o;<span class="d">1</span>]; <span class="y">`.ptr.O</span> <span class="k">upsert</span> o]];   <span class="c">/ an amend swaps the old reservation for the new</span>
+  <span class="z">.ptr.out</span>[<span class="d">1b</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">0</span>;<span class="d">0</span>;h;u]}
 
 <span class="c">/ ======================= runs =======================</span>
-.ptr.run:{[L;cons] .ptr.reset[L;cons]; .ptr.E,&#x27;.ptr.on each .ptr.E}           <span class="c">/ every event with its decision</span>
-if[not @[value;`.ptr.live;0b]; .ptr.R:.ptr.run[.ptr.LIM;1b]];                     <span class="c">/ the batch run; live processes skip it</span>
-.ptr.reasons:{[R] .ptr.RS[til 15]!{[R;k] {[R;k;c] count select from R where ev=`new,rsn=k,cl=c}[R;k] each .ptr.CL}[R] each til 15}
-.ptr.evidence:{[R] select eid,t,cl,sym,ev,side,qty,px,reason:.ptr.RS rsn,val,lim,fails:{.ptr.RS where 15#reverse 0b vs x}&#x27;[msk] from R where ev in`new`amd,not ok}
-.ptr.pct:{[p;x] asc[x] -1+ceiling p*count x}                                   <span class="c">/ nearest rank: numpy&#x27;s inverted_cdf</span>
-.ptr.util:{[R] select pos:max u[;0],gross:max u[;1],net:max u[;2],credit:max u[;3],factor:max u[;4],liquidity:max u[;5] by cl from R where not null u[;0]}
-.ptr.eod:{[] {[c] .ptr.euler (((.ptr.pos c)+.ptr.rb c)-.ptr.rs c)*.ptr.MID[;.ptr.SECS-1]} each til .ptr.NCL}
+<span class="z">.ptr.run</span>:{[L;cons] <span class="z">.ptr.reset</span>[L;cons]; <span class="z">.ptr.E</span>,&#x27;<span class="z">.ptr.on</span> <span class="k">each</span> <span class="z">.ptr.E</span>}           <span class="c">/ every event with its decision</span>
+<span class="k">if</span>[<span class="k">not</span> @[<span class="k">value</span>;<span class="y">`.ptr.live</span>;<span class="d">0b</span>]; <span class="z">.ptr.R</span>:<span class="z">.ptr.run</span>[<span class="z">.ptr.LIM</span>;<span class="d">1b</span>]];                     <span class="c">/ the batch run; live processes skip it</span>
+<span class="c">/ results: refusals by reason and client; the evidence rows; nearest-rank percentiles; peak utilisation; the close</span>
+<span class="z">.ptr.reasons</span>:{[R] <span class="z">.ptr.RS</span>[<span class="k">til</span> <span class="d">15</span>]!{[R;k] {[R;k;c] <span class="k">count</span> <span class="k">select</span> <span class="k">from</span> R <span class="k">where</span> ev=<span class="y">`new</span>,rsn=k,cl=c}[R;k] <span class="k">each</span> <span class="z">.ptr.CL</span>}[R] <span class="k">each</span> <span class="k">til</span> <span class="d">15</span>}
+<span class="z">.ptr.evidence</span>:{[R] <span class="k">select</span> eid,t,cl,sym,ev,side,qty,px,reason:<span class="z">.ptr.RS</span> rsn,val,lim,fails:{<span class="z">.ptr.RS</span> <span class="k">where</span> <span class="d">15</span>#<span class="k">reverse</span> <span class="d">0b</span> vs x}&#x27;[msk] <span class="k">from</span> R <span class="k">where</span> ev <span class="k">in</span><span class="y">`new</span><span class="y">`amd</span>,<span class="k">not</span> ok}
+<span class="z">.ptr.pct</span>:{[p;x] <span class="k">asc</span>[x] -<span class="d">1</span>+<span class="k">ceiling</span> p*<span class="k">count</span> x}                                   <span class="c">/ nearest rank: numpy&#x27;s inverted_cdf</span>
+<span class="z">.ptr.util</span>:{[R] <span class="k">select</span> pos:<span class="k">max</span> u[;<span class="d">0</span>],gross:<span class="k">max</span> u[;<span class="d">1</span>],net:<span class="k">max</span> u[;<span class="d">2</span>],credit:<span class="k">max</span> u[;<span class="d">3</span>],factor:<span class="k">max</span> u[;<span class="d">4</span>],liquidity:<span class="k">max</span> u[;<span class="d">5</span>] <span class="k">by</span> cl <span class="k">from</span> R <span class="k">where</span> <span class="k">not</span> <span class="k">null</span> u[;<span class="d">0</span>]}
+<span class="z">.ptr.eod</span>:{[] {[c] <span class="z">.ptr.euler</span> (((<span class="z">.ptr.pos</span> c)+<span class="z">.ptr.rb</span> c)-<span class="z">.ptr.rs</span> c)*<span class="z">.ptr.MID</span>[;<span class="z">.ptr.SECS</span>-<span class="d">1</span>]} <span class="k">each</span> <span class="k">til</span> <span class="z">.ptr.NCL</span>}
 
 <span class="c">/ ======================= calibration: the collar alone, on every new order of the flow clients =======================</span>
-.ptr.hv:{[st] r:1_&#x27;deltas each log .ptr.MID[;st*til .ptr.SECS div st]; (dev each r)*sqrt 3600%st}   <span class="c">/ hourly vol from st-second mids</span>
-.ptr.collar:{[] n:select from .ptr.E where ev=`new,cl&lt;&gt;`PORT; s:.ptr.SYM?n`sym;
-  dv:abs -1+n[`px]%.ptr.MID ./: s,&#x27;n[`t] div .ptr.NS; bad:(n[`oid]&lt;3*.ptr.N)&amp;(n[`oid] mod .ptr.N) in .ptr.INJ`bad; (dv;bad;s)}
-.ptr.sweep:{[cs] x:.ptr.collar[]; ([] c:cs; tp:{[x;c] sum x[1]&amp;x[0]&gt;c}[x] each cs; fp:{[x;c] sum (not x 1)&amp;x[0]&gt;c}[x] each cs)}
-.ptr.sweepv:{[st;ks] x:.ptr.collar[]; h:(.ptr.hv st) x 2;
-  ([] k:ks; tp:{[x;h;k] sum x[1]&amp;x[0]&gt;k*h}[x;h] each ks; fp:{[x;h;k] sum (not x 1)&amp;x[0]&gt;k*h}[x;h] each ks)}
+<span class="z">.ptr.hv</span>:{[st] r:1_&#x27;<span class="k">deltas</span> <span class="k">each</span> <span class="k">log</span> <span class="z">.ptr.MID</span>[;st*<span class="k">til</span> <span class="z">.ptr.SECS</span> <span class="k">div</span> st]; (<span class="k">dev</span> <span class="k">each</span> r)*<span class="k">sqrt</span> <span class="d">3600</span>%st}   <span class="c">/ hourly vol from st-second mids</span>
+<span class="z">.ptr.collar</span>:{[] n:<span class="k">select</span> <span class="k">from</span> <span class="z">.ptr.E</span> <span class="k">where</span> ev=<span class="y">`new</span>,cl&lt;&gt;<span class="y">`PORT</span>; s:<span class="z">.ptr.SYM</span>?n<span class="y">`sym</span>;
+  dv:<span class="k">abs</span> -<span class="d">1</span>+n[<span class="y">`px</span>]%<span class="z">.ptr.MID</span> ./: s,&#x27;n[<span class="y">`t</span>] <span class="k">div</span> <span class="z">.ptr.NS</span>; bad:(n[<span class="y">`oid</span>]&lt;<span class="d">3</span>*<span class="z">.ptr.N</span>)&amp;(n[<span class="y">`oid</span>] <span class="k">mod</span> <span class="z">.ptr.N</span>) <span class="k">in</span> <span class="z">.ptr.INJ</span><span class="y">`bad</span>; (dv;bad;s)}
+<span class="c">/ sweep: bad prices caught (tp) and good orders refused (fp) at each flat collar cs; sweepv the same at k hourly sigmas</span>
+<span class="z">.ptr.sweep</span>:{[cs] x:<span class="z">.ptr.collar</span>[]; ([] c:cs; tp:{[x;c] <span class="k">sum</span> x[<span class="d">1</span>]&amp;x[<span class="d">0</span>]&gt;c}[x] <span class="k">each</span> cs; fp:{[x;c] <span class="k">sum</span> (<span class="k">not</span> x <span class="d">1</span>)&amp;x[<span class="d">0</span>]&gt;c}[x] <span class="k">each</span> cs)}
+<span class="z">.ptr.sweepv</span>:{[st;ks] x:<span class="z">.ptr.collar</span>[]; h:(<span class="z">.ptr.hv</span> st) x <span class="d">2</span>;
+  ([] k:ks; tp:{[x;h;k] <span class="k">sum</span> x[<span class="d">1</span>]&amp;x[<span class="d">0</span>]&gt;k*h}[x;h] <span class="k">each</span> ks; fp:{[x;h;k] <span class="k">sum</span> (<span class="k">not</span> x <span class="d">1</span>)&amp;x[<span class="d">0</span>]&gt;k*h}[x;h] <span class="k">each</span> ks)}
 
 <span class="c">/ ======================= operations: a tickerplant log, replayed with -11! =======================</span>
-upd:{[tb;x] if[tb=`ord; .ptr.on each x];}
-.ptr.wlog:{[f] f set (); h:hopen f; {[h;r] h enlist(`upd;`ord;enlist r)}[h] each .ptr.E; hclose h; f}
-.ptr.state:{[] (.ptr.pos;.ptr.rb;.ptr.rs;.ptr.rn;.ptr.O;.ptr.K;.ptr.kill)}
+upd:{[tb;x] <span class="k">if</span>[tb=<span class="y">`ord</span>; <span class="z">.ptr.on</span> <span class="k">each</span> x];}   <span class="c">/ the tickerplant&#x27;s handler: -11! calls it once per logged message</span>
+<span class="z">.ptr.wlog</span>:{[f] f <span class="k">set</span> (); h:<span class="k">hopen</span> f; {[h;r] h <span class="k">enlist</span>(<span class="y">`upd</span>;<span class="y">`ord</span>;<span class="k">enlist</span> r)}[h] <span class="k">each</span> <span class="z">.ptr.E</span>; <span class="k">hclose</span> h; f}   <span class="c">/ write the day&#x27;s events as a tickerplant log</span>
+<span class="z">.ptr.state</span>:{[] (<span class="z">.ptr.pos</span>;<span class="z">.ptr.rb</span>;<span class="z">.ptr.rs</span>;<span class="z">.ptr.rn</span>;<span class="z">.ptr.O</span>;<span class="z">.ptr.K</span>;<span class="z">.ptr.kill</span>)}   <span class="c">/ everything a replay must rebuild</span>
 </pre></div></div></details>
 </section>
 
@@ -590,162 +607,162 @@ upd:{[tb;x] if[tb=`ord; .ptr.on each x];}
 <div class="code"><button>copy</button><pre>cd ~/Code/pre-trade-risk && cp ../var-agg/var.q ../port-opt-stack/bench/live_single.csv .
 cd ~/Code/pre-trade-risk && q dump.q</pre></div></div>
 <details class="srcfile" id="src-dump"><summary><span class="fn">dump.q</span><span class="role">54 tests, PASS or FAIL</span><span class="lc">74 lines</span></summary><div class="body"><div class="code"><button>copy</button><pre><span class="c">/ dump.q - the tests. Run: q dump.q   (var.q and live_single.csv beside it)</span>
-system&quot;l ptr.q&quot;;
-.t.F:0;
-.t.run:{[name;f;tol] r:@[{(1b;x[])};f;{(0b;x)}]; e:$[r 0;&quot;f&quot;$r 1;0w]; p:(e&lt;=tol)&amp;not null e;
-  .t.F+:not p; -1 (56$name),$[p;&quot;PASS  &quot;;&quot;FAIL  &quot;],$[r 0;string e;&quot;&#x27;&quot;,r 1];}
-.t.v:{[a;b] max abs (&quot;f&quot;$a)-&quot;f&quot;$b};                                            <span class="c">/ largest gap between two vectors</span>
-R:.ptr.R; RN:R where R[`ev]=`new; RS:.ptr.reasons R;
+<span class="k">system</span><span class="s">&quot;l ptr.q&quot;</span>;
+<span class="z">.t.F</span>:<span class="d">0</span>;
+<span class="z">.t.run</span>:{[name;f;tol] r:@[{(<span class="d">1b</span>;x[])};f;{(<span class="d">0b</span>;x)}]; e:$[r <span class="d">0</span>;<span class="s">&quot;f&quot;</span>$r <span class="d">1</span>;0w]; p:(e&lt;=tol)&amp;<span class="k">not</span> <span class="k">null</span> e;
+  <span class="z">.t.F</span>+:<span class="k">not</span> p; -<span class="d">1</span> (<span class="d">56</span>$name),$[p;<span class="s">&quot;PASS  &quot;</span>;<span class="s">&quot;FAIL  &quot;</span>],$[r <span class="d">0</span>;<span class="k">string</span> e;<span class="s">&quot;&#x27;&quot;</span>,r <span class="d">1</span>];}
+<span class="z">.t.v</span>:{[a;b] <span class="k">max</span> <span class="k">abs</span> (<span class="s">&quot;f&quot;</span>$a)-<span class="s">&quot;f&quot;</span>$b};                                            <span class="c">/ largest gap between two vectors</span>
+R:<span class="z">.ptr.R</span>; RN:R <span class="k">where</span> R[<span class="y">`ev</span>]=<span class="y">`new</span>; RS:<span class="z">.ptr.reasons</span> R;
 
 <span class="c">/ ---- the market and the stream</span>
-.t.run[&quot;NBBO: bid below ask, every name, every second&quot;;{$[all raze .ptr.BID&lt;.ptr.ASK;0f;1f]};0];
-.t.run[&quot;NBBO: first AAPL mid, as the mirror&quot;;{abs .ptr.MID[0;0]-182.41000000000003};1e-9];
-.t.run[&quot;NBBO: last JPM mid, as the mirror&quot;;{abs .ptr.MID[7;3599]-198.675};1e-9];
-.t.run[&quot;stream: 24,710 events, 9,752 of them new&quot;;{abs[24710-count .ptr.E]+abs 9752-count RN};0];
-.t.run[&quot;stream: in time order, eids unique&quot;;{$[(all 0&lt;=1_deltas .ptr.E`t)&amp;(count distinct .ptr.E`eid)=count .ptr.E;0f;1f]};0];
-.t.run[&quot;stream: event counts by type&quot;;{.t.v[(count each group .ptr.E`ev)`new`amd`cxl`cxd`fil`kil`unk;9752 883 3532 3290 7251 1 1]};0];
-.t.run[&quot;aj: the asof NBBO is the second&#x27;s quote&quot;;{n:select from .ptr.EQ where not null sym; .t.v[n`bid;.ptr.BID ./: (.ptr.SYM?n`sym),&#x27;n[`t] div .ptr.NS]};0];
-.t.run[&quot;injected: 24 fat, 34 bad, 174 sweeps, 58 dups, 35 cross&quot;;{.t.v[count each .ptr.INJ;24 34 174 58 35]};0];
-.t.run[&quot;PORT: 3,259 orders from the optimiser&#x27;s h0&quot;;{abs 3259-count select from RN where cl=`PORT};0];
-.t.run[&quot;PORT: opens on the first h0, AAPL shares&quot;;{abs .ptr.POS0[5;0]-349732};0];
+<span class="z">.t.run</span>[<span class="s">&quot;NBBO: bid below ask, every name, every second&quot;</span>;{$[<span class="k">all</span> <span class="k">raze</span> <span class="z">.ptr.BID</span>&lt;<span class="z">.ptr.ASK</span>;<span class="d">0f</span>;<span class="d">1f</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;NBBO: first AAPL mid, as the mirror&quot;</span>;{<span class="k">abs</span> <span class="z">.ptr.MID</span>[<span class="d">0</span>;<span class="d">0</span>]-<span class="d">182.41000000000003</span>};<span class="d">1e-9</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;NBBO: last JPM mid, as the mirror&quot;</span>;{<span class="k">abs</span> <span class="z">.ptr.MID</span>[<span class="d">7</span>;<span class="d">3599</span>]-<span class="d">198.675</span>};<span class="d">1e-9</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;stream: 24,710 events, 9,752 of them new&quot;</span>;{<span class="k">abs</span>[<span class="d">24710</span>-<span class="k">count</span> <span class="z">.ptr.E</span>]+<span class="k">abs</span> <span class="d">9752</span>-<span class="k">count</span> RN};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;stream: in time order, eids unique&quot;</span>;{$[(<span class="k">all</span> <span class="d">0</span>&lt;=1_deltas <span class="z">.ptr.E</span><span class="y">`t</span>)&amp;(<span class="k">count</span> <span class="k">distinct</span> <span class="z">.ptr.E</span><span class="y">`eid</span>)=<span class="k">count</span> <span class="z">.ptr.E</span>;<span class="d">0f</span>;<span class="d">1f</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;stream: event counts by type&quot;</span>;{<span class="z">.t.v</span>[(<span class="k">count</span> <span class="k">each</span> <span class="k">group</span> <span class="z">.ptr.E</span><span class="y">`ev</span>)<span class="y">`new</span><span class="y">`amd</span><span class="y">`cxl</span><span class="y">`cxd</span><span class="y">`fil</span><span class="y">`kil</span><span class="y">`unk</span>;<span class="d">9752</span> <span class="d">883</span> <span class="d">3532</span> <span class="d">3290</span> <span class="d">7251</span> <span class="d">1</span> <span class="d">1</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;aj: the asof NBBO is the second&#x27;s quote&quot;</span>;{n:<span class="k">select</span> <span class="k">from</span> <span class="z">.ptr.EQ</span> <span class="k">where</span> <span class="k">not</span> <span class="k">null</span> sym; <span class="z">.t.v</span>[n<span class="y">`bid</span>;<span class="z">.ptr.BID</span> ./: (<span class="z">.ptr.SYM</span>?n<span class="y">`sym</span>),&#x27;n[<span class="y">`t</span>] <span class="k">div</span> <span class="z">.ptr.NS</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;injected: 24 fat, 34 bad, 174 sweeps, 58 dups, 35 cross&quot;</span>;{<span class="z">.t.v</span>[<span class="k">count</span> <span class="k">each</span> <span class="z">.ptr.INJ</span>;<span class="d">24</span> <span class="d">34</span> <span class="d">174</span> <span class="d">58</span> <span class="d">35</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;PORT: 3,259 orders from the optimiser&#x27;s h0&quot;</span>;{<span class="k">abs</span> <span class="d">3259</span>-<span class="k">count</span> <span class="k">select</span> <span class="k">from</span> RN <span class="k">where</span> cl=<span class="y">`PORT</span>};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;PORT: opens on the first h0, AAPL shares&quot;</span>;{<span class="k">abs</span> <span class="z">.ptr.POS0</span>[<span class="d">5</span>;<span class="d">0</span>]-<span class="d">349732</span>};<span class="d">0</span>];
 
 <span class="c">/ ---- the risk model</span>
-.t.run[&quot;model: F market variance, as the mirror&quot;;{abs[.ptr.F[0;0]-0.00013825825880304994]%0.00013825825880304994};1e-9];
-.t.run[&quot;model: F style variance, as the mirror&quot;;{abs[.ptr.F[1;1]-7.922417843788742e-05]%7.922417843788742e-05};1e-9];
-.t.run[&quot;model: D, AAPL and NVDA, as the mirror&quot;;{.t.v[.ptr.D 0 2;0.00013445870116113572 0.0003901104149923297]%1e-4};1e-9];
-.t.run[&quot;model: S symmetric, positive on the diagonal&quot;;{$[all 0&lt;.ptr.SIG@&#x27;til 8;.t.v[raze .ptr.SIG;raze flip .ptr.SIG]%max raze .ptr.SIG;1f]};1e-12];
-.t.run[&quot;dvar: O(k) update = full x&#x27;Sx&quot;;{x:(((.ptr.pos 5)+.ptr.rb 5)-.ptr.rs 5)*.ptr.MID[;3599];
-  a:.ptr.dvar[x;1;-1e6]; b:{x mmu .ptr.SIG mmu x} @[x;1;-;1e6]; abs[a-b]%b};1e-12];
-.t.run[&quot;Euler: contributions add to sigma&quot;;{e:.ptr.eod[] 5; abs[(sum e`contrib)-e`total]%e`total};1e-12];
-.t.run[&quot;Euler: factor^2 + specific^2 = sigma^2&quot;;{e:.ptr.eod[] 5; abs[((e[`factor] xexp 2)+e[`specific] xexp 2)-e[`total] xexp 2]%e[`total] xexp 2};1e-9];
+<span class="z">.t.run</span>[<span class="s">&quot;model: F market variance, as the mirror&quot;</span>;{<span class="k">abs</span>[<span class="z">.ptr.F</span>[<span class="d">0</span>;<span class="d">0</span>]-<span class="d">0.00013825825880304994</span>]%<span class="d">0.00013825825880304994</span>};<span class="d">1e-9</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;model: F style variance, as the mirror&quot;</span>;{<span class="k">abs</span>[<span class="z">.ptr.F</span>[<span class="d">1</span>;<span class="d">1</span>]-<span class="d">7.922417843788742e-05</span>]%<span class="d">7.922417843788742e-05</span>};<span class="d">1e-9</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;model: D, AAPL and NVDA, as the mirror&quot;</span>;{<span class="z">.t.v</span>[<span class="z">.ptr.D</span> <span class="d">0</span> <span class="d">2</span>;<span class="d">0.00013445870116113572</span> <span class="d">0.0003901104149923297</span>]%<span class="d">1e-4</span>};<span class="d">1e-9</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;model: S symmetric, positive on the diagonal&quot;</span>;{$[<span class="k">all</span> <span class="d">0</span>&lt;<span class="z">.ptr.SIG</span>@&#x27;<span class="k">til</span> <span class="d">8</span>;<span class="z">.t.v</span>[<span class="k">raze</span> <span class="z">.ptr.SIG</span>;<span class="k">raze</span> <span class="k">flip</span> <span class="z">.ptr.SIG</span>]%<span class="k">max</span> <span class="k">raze</span> <span class="z">.ptr.SIG</span>;<span class="d">1f</span>]};<span class="d">1e-12</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;dvar: O(k) update = full x&#x27;Sx&quot;</span>;{x:(((<span class="z">.ptr.pos</span> <span class="d">5</span>)+<span class="z">.ptr.rb</span> <span class="d">5</span>)-<span class="z">.ptr.rs</span> <span class="d">5</span>)*<span class="z">.ptr.MID</span>[;<span class="d">3599</span>];
+  a:<span class="z">.ptr.dvar</span>[x;<span class="d">1</span>;-<span class="d">1e6</span>]; b:{x <span class="k">mmu</span> <span class="z">.ptr.SIG</span> <span class="k">mmu</span> x} @[x;<span class="d">1</span>;-;<span class="d">1e6</span>]; <span class="k">abs</span>[a-b]%b};<span class="d">1e-12</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;Euler: contributions add to sigma&quot;</span>;{e:<span class="z">.ptr.eod</span>[] <span class="d">5</span>; <span class="k">abs</span>[(<span class="k">sum</span> e<span class="y">`contrib</span>)-e<span class="y">`total</span>]%e<span class="y">`total</span>};<span class="d">1e-12</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;Euler: factor^2 + specific^2 = sigma^2&quot;</span>;{e:<span class="z">.ptr.eod</span>[] <span class="d">5</span>; <span class="k">abs</span>[((e[<span class="y">`factor</span>] <span class="k">xexp</span> <span class="d">2</span>)+e[<span class="y">`specific</span>] <span class="k">xexp</span> <span class="d">2</span>)-e[<span class="y">`total</span>] <span class="k">xexp</span> <span class="d">2</span>]%e[<span class="y">`total</span>] <span class="k">xexp</span> <span class="d">2</span>};<span class="d">1e-9</span>];
 
 <span class="c">/ ---- the decisions, reason by reason, client by client</span>
-.t.run[&quot;accepted: 8,646 new orders&quot;;{abs 8646-sum RN`ok};0];
-{[k;v] .t.run[&quot;reasons: &quot;,(string k),&quot;, per client&quot;;{[k;v;x] .t.v[RS k;v]}[k;v];0]}&#x27;[`ok`kill`rate`qty`notional`collar`dup`cross`pos`gross`net`credit`factor`liquidity;
-  (1756 1114 811 808 1037 3120;0 0 0 0 93 0;303 0 0 0 0 0;9 6 1 2 3 0;2 0 0 60 1 0;13 8 3 5 5 0;12 14 10 4 10 0;
-   61 28 15 19 26 0;24 3 18 0 11 115;0 0 0 0 0 0;0 13 12 0 0 0;39 21 17 20 19 0;0 0 0 3 0 9;10 8 2 10 24 15)];
-.t.run[&quot;amends: 784 pass, 71 to orders already gone&quot;;{.t.v[(count select from R where ev=`amd,ok;count select from R where ev=`amd,rsn=14);784 71]};0];
-.t.run[&quot;burst: 93 pass, 300 throttled, 5 pos, 2 credit&quot;;{b:select from RN where oid within 18000 18399; .t.v[(count each group b`rsn)0 2 8 11;93 300 5 2]};0];
-.t.run[&quot;PORT: MSFT oversold 98 times, META over 30% 17&quot;;{p:select from RN where cl=`PORT,rsn=8; .t.v[(count each group p`sym)`MSFT`META;98 17]};0];
-.t.run[&quot;PORT: JPM held under 0.4 days of 10% ADV, 15 refused&quot;;{p:select from RN where cl=`PORT,rsn=13; $[all p[`sym]=`JPM;abs 15-count p;1f]};0];
-.t.run[&quot;kill: no PROP order passes in its window&quot;;{count select from RN where cl=`PROP,t within 2400 2700*.ptr.NS,ok};0];
-.t.run[&quot;evidence: the first refusal is RETL&#x27;s META, notional&quot;;{e:first .ptr.evidence R; $[(e[`eid]=11)&amp;(e[`reason]=`notional)&amp;e[`cl]=`RETL;abs e[`val]-905670;1f]};1e-6];
-.t.run[&quot;utilisation: no accepted order above 100%&quot;;{0f|max -1+raze exec u from R where ok,not null u[;0]};0];
-.t.run[&quot;state: final positions, as the mirror&quot;;{.t.v[raze .ptr.pos;raze (-3400 -1600 -27000 1800 12800 9400 7400 -8600f;
-  -5000 8200 -13800 -10200 10000 -9000 6200 7000f;4200 5200 -3000 13200 5000 -4000 2600 -3600f;
-  -16200 -800 1200 3200 -8000 -4400 -5800 -2200f;6600 2000 11800 8400 -3200 -6600 -9600 -6600f;
-  101358 405 511859 465360 217321 297454 394597 218662f)]};0];
-.t.run[&quot;state: reserved = open orders, client by client&quot;;{o:select v:sum rem*px by c from .ptr.O where rsv; .t.v[.ptr.rn;0f^o[([] c:til 6)]`v]};1e-6];
-.t.run[&quot;sigma at the close, PORT, as the mirror&quot;;{abs[((.ptr.eod[] 5)`total)-8208134.846632567]%8208134.846632567};1e-9];
-.t.run[&quot;trading down: PORT over its limit sells, can&#x27;t buy&quot;;{.ptr.run[.ptr.LIM;1b]; L:.ptr.LIM; L[`fact;5]:.9*(.ptr.eod[] 5)`total; `.ptr.L set L;
-  e:last select from .ptr.E where cl=`PORT,ev=`new; k:(last .ptr.E`t) div .ptr.NS; e[`t]:last .ptr.E`t; e[`sym]:`AAPL; e[`qty]:(abs type e`qty)$1001;
-  e[`px]:.ptr.MID[0;k]; e[`ev]:`new; e[`oid]:(abs type e`oid)$999999; e[`side]:(abs type e`side)$1; b:.ptr.check e;   <span class="c">/ the buy first: refused, it changes nothing</span>
-  e[`side]:(abs type e`side)$-1; e[`oid]:e[`oid]+1; s:.ptr.check e; .ptr.R::.ptr.run[.ptr.LIM;1b]; $[(s`ok)&amp;(12=b`rsn)&amp;not b`ok;0f;1f]};0];
-.t.run[&quot;kill: every parked order resolved by the close&quot;;{count .ptr.K};0];
-.t.run[&quot;kill: parked orders stay reserved, $736,888 at the kill&quot;;{i:first exec eid from .ptr.E where ev=`kil; .ptr.reset[.ptr.LIM;1b];
-  .ptr.on each (1+i)#.ptr.E; r:.ptr.rn 4; p:exec sum rem*px from .ptr.K where c=4; .ptr.R::.ptr.run[.ptr.LIM;1b]; abs[r-p]+abs r-736888};1e-6];
+<span class="z">.t.run</span>[<span class="s">&quot;accepted: 8,646 new orders&quot;</span>;{<span class="k">abs</span> <span class="d">8646</span>-<span class="k">sum</span> RN<span class="y">`ok</span>};<span class="d">0</span>];
+{[k;v] <span class="z">.t.run</span>[<span class="s">&quot;reasons: &quot;</span>,(<span class="k">string</span> k),<span class="s">&quot;, per client&quot;</span>;{[k;v;x] <span class="z">.t.v</span>[RS k;v]}[k;v];<span class="d">0</span>]}&#x27;[<span class="y">`ok</span><span class="y">`kill</span><span class="y">`rate</span><span class="y">`qty</span><span class="y">`notional</span><span class="y">`collar</span><span class="y">`dup</span><span class="y">`cross</span><span class="y">`pos</span><span class="y">`gross</span><span class="y">`net</span><span class="y">`credit</span><span class="y">`factor</span><span class="y">`liquidity</span>;
+  (<span class="d">1756</span> <span class="d">1114</span> <span class="d">811</span> <span class="d">808</span> <span class="d">1037</span> <span class="d">3120</span>;<span class="d">0</span> <span class="d">0</span> <span class="d">0</span> <span class="d">0</span> <span class="d">93</span> <span class="d">0</span>;<span class="d">303</span> <span class="d">0</span> <span class="d">0</span> <span class="d">0</span> <span class="d">0</span> <span class="d">0</span>;<span class="d">9</span> <span class="d">6</span> <span class="d">1</span> <span class="d">2</span> <span class="d">3</span> <span class="d">0</span>;<span class="d">2</span> <span class="d">0</span> <span class="d">0</span> <span class="d">60</span> <span class="d">1</span> <span class="d">0</span>;<span class="d">13</span> <span class="d">8</span> <span class="d">3</span> <span class="d">5</span> <span class="d">5</span> <span class="d">0</span>;<span class="d">12</span> <span class="d">14</span> <span class="d">10</span> <span class="d">4</span> <span class="d">10</span> <span class="d">0</span>;
+   <span class="d">61</span> <span class="d">28</span> <span class="d">15</span> <span class="d">19</span> <span class="d">26</span> <span class="d">0</span>;<span class="d">24</span> <span class="d">3</span> <span class="d">18</span> <span class="d">0</span> <span class="d">11</span> <span class="d">115</span>;<span class="d">0</span> <span class="d">0</span> <span class="d">0</span> <span class="d">0</span> <span class="d">0</span> <span class="d">0</span>;<span class="d">0</span> <span class="d">13</span> <span class="d">12</span> <span class="d">0</span> <span class="d">0</span> <span class="d">0</span>;<span class="d">39</span> <span class="d">21</span> <span class="d">17</span> <span class="d">20</span> <span class="d">19</span> <span class="d">0</span>;<span class="d">0</span> <span class="d">0</span> <span class="d">0</span> <span class="d">3</span> <span class="d">0</span> <span class="d">9</span>;<span class="d">10</span> <span class="d">8</span> <span class="d">2</span> <span class="d">10</span> <span class="d">24</span> <span class="d">15</span>)];
+<span class="z">.t.run</span>[<span class="s">&quot;amends: 784 pass, 71 to orders already gone&quot;</span>;{<span class="z">.t.v</span>[(<span class="k">count</span> <span class="k">select</span> <span class="k">from</span> R <span class="k">where</span> ev=<span class="y">`amd</span>,ok;<span class="k">count</span> <span class="k">select</span> <span class="k">from</span> R <span class="k">where</span> ev=<span class="y">`amd</span>,rsn=<span class="d">14</span>);<span class="d">784</span> <span class="d">71</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;burst: 93 pass, 300 throttled, 5 pos, 2 credit&quot;</span>;{b:<span class="k">select</span> <span class="k">from</span> RN <span class="k">where</span> oid <span class="k">within</span> <span class="d">18000</span> <span class="d">18399</span>; <span class="z">.t.v</span>[(<span class="k">count</span> <span class="k">each</span> <span class="k">group</span> b<span class="y">`rsn</span>)<span class="d">0</span> <span class="d">2</span> <span class="d">8</span> <span class="d">11</span>;<span class="d">93</span> <span class="d">300</span> <span class="d">5</span> <span class="d">2</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;PORT: MSFT oversold 98 times, META over 30% 17&quot;</span>;{p:<span class="k">select</span> <span class="k">from</span> RN <span class="k">where</span> cl=<span class="y">`PORT</span>,rsn=<span class="d">8</span>; <span class="z">.t.v</span>[(<span class="k">count</span> <span class="k">each</span> <span class="k">group</span> p<span class="y">`sym</span>)<span class="y">`MSFT</span><span class="y">`META</span>;<span class="d">98</span> <span class="d">17</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;PORT: JPM held under 0.4 days of 10% ADV, 15 refused&quot;</span>;{p:<span class="k">select</span> <span class="k">from</span> RN <span class="k">where</span> cl=<span class="y">`PORT</span>,rsn=<span class="d">13</span>; $[<span class="k">all</span> p[<span class="y">`sym</span>]=<span class="y">`JPM</span>;<span class="k">abs</span> <span class="d">15</span>-<span class="k">count</span> p;<span class="d">1f</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;kill: no PROP order passes in its window&quot;</span>;{<span class="k">count</span> <span class="k">select</span> <span class="k">from</span> RN <span class="k">where</span> cl=<span class="y">`PROP</span>,t <span class="k">within</span> <span class="d">2400</span> <span class="d">2700</span>*<span class="z">.ptr.NS</span>,ok};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;evidence: the first refusal is RETL&#x27;s META, notional&quot;</span>;{e:<span class="k">first</span> <span class="z">.ptr.evidence</span> R; $[(e[<span class="y">`eid</span>]=<span class="d">11</span>)&amp;(e[<span class="y">`reason</span>]=<span class="y">`notional</span>)&amp;e[<span class="y">`cl</span>]=<span class="y">`RETL</span>;<span class="k">abs</span> e[<span class="y">`val</span>]-<span class="d">905670</span>;<span class="d">1f</span>]};<span class="d">1e-6</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;utilisation: no accepted order above 100%&quot;</span>;{<span class="d">0f</span>|<span class="k">max</span> -<span class="d">1</span>+<span class="k">raze</span> <span class="k">exec</span> u <span class="k">from</span> R <span class="k">where</span> ok,<span class="k">not</span> <span class="k">null</span> u[;<span class="d">0</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;state: final positions, as the mirror&quot;</span>;{<span class="z">.t.v</span>[<span class="k">raze</span> <span class="z">.ptr.pos</span>;<span class="k">raze</span> (-<span class="d">3400</span> -<span class="d">1600</span> -<span class="d">27000</span> <span class="d">1800</span> <span class="d">12800</span> <span class="d">9400</span> <span class="d">7400</span> -<span class="d">8600f</span>;
+  -<span class="d">5000</span> <span class="d">8200</span> -<span class="d">13800</span> -<span class="d">10200</span> <span class="d">10000</span> -<span class="d">9000</span> <span class="d">6200</span> <span class="d">7000f</span>;<span class="d">4200</span> <span class="d">5200</span> -<span class="d">3000</span> <span class="d">13200</span> <span class="d">5000</span> -<span class="d">4000</span> <span class="d">2600</span> -<span class="d">3600f</span>;
+  -<span class="d">16200</span> -<span class="d">800</span> <span class="d">1200</span> <span class="d">3200</span> -<span class="d">8000</span> -<span class="d">4400</span> -<span class="d">5800</span> -<span class="d">2200f</span>;<span class="d">6600</span> <span class="d">2000</span> <span class="d">11800</span> <span class="d">8400</span> -<span class="d">3200</span> -<span class="d">6600</span> -<span class="d">9600</span> -<span class="d">6600f</span>;
+  <span class="d">101358</span> <span class="d">405</span> <span class="d">511859</span> <span class="d">465360</span> <span class="d">217321</span> <span class="d">297454</span> <span class="d">394597</span> <span class="d">218662f</span>)]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;state: reserved = open orders, client by client&quot;</span>;{o:<span class="k">select</span> v:<span class="k">sum</span> rem*px <span class="k">by</span> c <span class="k">from</span> <span class="z">.ptr.O</span> <span class="k">where</span> rsv; <span class="z">.t.v</span>[<span class="z">.ptr.rn</span>;<span class="d">0f</span>^o[([] c:<span class="k">til</span> <span class="d">6</span>)]<span class="y">`v</span>]};<span class="d">1e-6</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;sigma at the close, PORT, as the mirror&quot;</span>;{<span class="k">abs</span>[((<span class="z">.ptr.eod</span>[] <span class="d">5</span>)<span class="y">`total</span>)-<span class="d">8208134.846632567</span>]%<span class="d">8208134.846632567</span>};<span class="d">1e-9</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;trading down: PORT over its limit sells, can&#x27;t buy&quot;</span>;{<span class="z">.ptr.run</span>[<span class="z">.ptr.LIM</span>;<span class="d">1b</span>]; L:<span class="z">.ptr.LIM</span>; L[<span class="y">`fact</span>;<span class="d">5</span>]:<span class="d">.9</span>*(<span class="z">.ptr.eod</span>[] <span class="d">5</span>)<span class="y">`total</span>; <span class="y">`.ptr.L</span> <span class="k">set</span> L;
+  e:<span class="k">last</span> <span class="k">select</span> <span class="k">from</span> <span class="z">.ptr.E</span> <span class="k">where</span> cl=<span class="y">`PORT</span>,ev=<span class="y">`new</span>; k:(<span class="k">last</span> <span class="z">.ptr.E</span><span class="y">`t</span>) <span class="k">div</span> <span class="z">.ptr.NS</span>; e[<span class="y">`t</span>]:<span class="k">last</span> <span class="z">.ptr.E</span><span class="y">`t</span>; e[<span class="y">`sym</span>]:<span class="y">`AAPL</span>; e[<span class="y">`qty</span>]:(<span class="k">abs</span> <span class="k">type</span> e<span class="y">`qty</span>)$<span class="d">1001</span>;
+  e[<span class="y">`px</span>]:<span class="z">.ptr.MID</span>[<span class="d">0</span>;k]; e[<span class="y">`ev</span>]:<span class="y">`new</span>; e[<span class="y">`oid</span>]:(<span class="k">abs</span> <span class="k">type</span> e<span class="y">`oid</span>)$<span class="d">999999</span>; e[<span class="y">`side</span>]:(<span class="k">abs</span> <span class="k">type</span> e<span class="y">`side</span>)$<span class="d">1</span>; b:<span class="z">.ptr.check</span> e;   <span class="c">/ the buy first: refused, it changes nothing</span>
+  e[<span class="y">`side</span>]:(<span class="k">abs</span> <span class="k">type</span> e<span class="y">`side</span>)$-<span class="d">1</span>; e[<span class="y">`oid</span>]:e[<span class="y">`oid</span>]+<span class="d">1</span>; s:<span class="z">.ptr.check</span> e; <span class="z">.ptr.R</span>::<span class="z">.ptr.run</span>[<span class="z">.ptr.LIM</span>;<span class="d">1b</span>]; $[(s<span class="y">`ok</span>)&amp;(<span class="d">12</span>=b<span class="y">`rsn</span>)&amp;<span class="k">not</span> b<span class="y">`ok</span>;<span class="d">0f</span>;<span class="d">1f</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;kill: every parked order resolved by the close&quot;</span>;{<span class="k">count</span> <span class="z">.ptr.K</span>};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;kill: parked orders stay reserved, $736,888 at the kill&quot;</span>;{i:<span class="k">first</span> <span class="k">exec</span> eid <span class="k">from</span> <span class="z">.ptr.E</span> <span class="k">where</span> ev=<span class="y">`kil</span>; <span class="z">.ptr.reset</span>[<span class="z">.ptr.LIM</span>;<span class="d">1b</span>];
+  <span class="z">.ptr.on</span> <span class="k">each</span> (<span class="d">1</span>+i)#<span class="z">.ptr.E</span>; r:<span class="z">.ptr.rn</span> <span class="d">4</span>; p:<span class="k">exec</span> <span class="k">sum</span> rem*px <span class="k">from</span> <span class="z">.ptr.K</span> <span class="k">where</span> c=<span class="d">4</span>; <span class="z">.ptr.R</span>::<span class="z">.ptr.run</span>[<span class="z">.ptr.LIM</span>;<span class="d">1b</span>]; <span class="k">abs</span>[r-p]+<span class="k">abs</span> r-<span class="d">736888</span>};<span class="d">1e-6</span>];
 
 <span class="c">/ ---- the race: release on the request, or on the confirm</span>
-.t.run[&quot;conservative: nothing working goes unreserved&quot;;{max R`hid};0];
-.t.run[&quot;optimistic: ALGO&#x27;s peak hidden notional&quot;;{O:.ptr.run[.ptr.LIM;0b]; abs 167310-max exec hid from O where cl=`ALGO};1e-6];
-.t.run[&quot;optimistic: the same decisions on this day&quot;;{O:.ptr.run[.ptr.LIM;0b]; sum O[`ok]&lt;&gt;R`ok};0];
+<span class="z">.t.run</span>[<span class="s">&quot;conservative: nothing working goes unreserved&quot;</span>;{<span class="k">max</span> R<span class="y">`hid</span>};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;optimistic: ALGO&#x27;s peak hidden notional&quot;</span>;{O:<span class="z">.ptr.run</span>[<span class="z">.ptr.LIM</span>;<span class="d">0b</span>]; <span class="k">abs</span> <span class="d">167310</span>-<span class="k">max</span> <span class="k">exec</span> hid <span class="k">from</span> O <span class="k">where</span> cl=<span class="y">`ALGO</span>};<span class="d">1e-6</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;optimistic: the same decisions on this day&quot;</span>;{O:<span class="z">.ptr.run</span>[<span class="z">.ptr.LIM</span>;<span class="d">0b</span>]; <span class="k">sum</span> O[<span class="y">`ok</span>]&lt;&gt;R<span class="y">`ok</span>};<span class="d">0</span>];
 
 <span class="c">/ ---- calibration</span>
-.t.run[&quot;collar 2.5% flat: 34 bad caught, 3 good refused&quot;;{.t.v[value first select tp,fp from .ptr.sweep enlist .025;34 3]};0];
-.t.run[&quot;collar 3 sigma (1-minute vol): 34 caught, 0 refused&quot;;{.t.v[value first select tp,fp from .ptr.sweepv[60;enlist 3f];34 0]};0];
-.t.run[&quot;hourly vol from 1-minute mids, NVDA&quot;;{abs .ptr.hv[60][2]-0.013094236607697625};1e-12];
-.t.run[&quot;pct: nearest rank, as numpy inverted_cdf&quot;;{.t.v[.ptr.pct[.5 .9 .99;1+til 1000];500 900 990]};0];
+<span class="z">.t.run</span>[<span class="s">&quot;collar 2.5% flat: 34 bad caught, 3 good refused&quot;</span>;{<span class="z">.t.v</span>[<span class="k">value</span> <span class="k">first</span> <span class="k">select</span> tp,fp <span class="k">from</span> <span class="z">.ptr.sweep</span> <span class="k">enlist</span> <span class="d">.025</span>;<span class="d">34</span> <span class="d">3</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;collar 3 sigma (1-minute vol): 34 caught, 0 refused&quot;</span>;{<span class="z">.t.v</span>[<span class="k">value</span> <span class="k">first</span> <span class="k">select</span> tp,fp <span class="k">from</span> <span class="z">.ptr.sweepv</span>[<span class="d">60</span>;<span class="k">enlist</span> <span class="d">3f</span>];<span class="d">34</span> <span class="d">0</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;hourly vol from 1-minute mids, NVDA&quot;</span>;{<span class="k">abs</span> <span class="z">.ptr.hv</span>[<span class="d">60</span>][<span class="d">2</span>]-<span class="d">0.013094236607697625</span>};<span class="d">1e-12</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;pct: nearest rank, as numpy inverted_cdf&quot;</span>;{<span class="z">.t.v</span>[<span class="z">.ptr.pct</span>[<span class="d">.5</span> <span class="d">.9</span> <span class="d">.99</span>;<span class="d">1</span>+<span class="k">til</span> <span class="d">1000</span>];<span class="d">500</span> <span class="d">900</span> <span class="d">990</span>]};<span class="d">0</span>];
 
 <span class="c">/ ---- the log: replay rebuilds the state, whole or from a crash</span>
-.t.run[&quot;replay: -11! rebuilds the end state&quot;;{.ptr.run[.ptr.LIM;1b]; S:.ptr.state[]; f:.ptr.wlog`:ptr.log; .ptr.reset[.ptr.LIM;1b]; -11!f; $[S~.ptr.state[];0f;1f]};0];
-.t.run[&quot;recovery: replay 12,000, then go live&quot;;{S:.ptr.state[]; .ptr.reset[.ptr.LIM;1b]; -11!(12000;`:ptr.log);
-  .ptr.on each 12000_.ptr.E; $[S~.ptr.state[];0f;1f]};0];
-hdel`:ptr.log;
--1 $[.t.F;string[.t.F],&quot; FAILED&quot;;&quot;all passed&quot;];
-exit .t.F
+<span class="z">.t.run</span>[<span class="s">&quot;replay: -11! rebuilds the end state&quot;</span>;{<span class="z">.ptr.run</span>[<span class="z">.ptr.LIM</span>;<span class="d">1b</span>]; S:<span class="z">.ptr.state</span>[]; f:<span class="z">.ptr.wlog</span><span class="y">`:ptr.log</span>; <span class="z">.ptr.reset</span>[<span class="z">.ptr.LIM</span>;<span class="d">1b</span>]; -<span class="d">11</span>!f; $[S~<span class="z">.ptr.state</span>[];<span class="d">0f</span>;<span class="d">1f</span>]};<span class="d">0</span>];
+<span class="z">.t.run</span>[<span class="s">&quot;recovery: replay 12,000, then go live&quot;</span>;{S:<span class="z">.ptr.state</span>[]; <span class="z">.ptr.reset</span>[<span class="z">.ptr.LIM</span>;<span class="d">1b</span>]; -<span class="d">11</span>!(<span class="d">12000</span>;<span class="y">`:ptr.log</span>);
+  <span class="z">.ptr.on</span> <span class="k">each</span> 12000_<span class="z">.ptr.E</span>; $[S~<span class="z">.ptr.state</span>[];<span class="d">0f</span>;<span class="d">1f</span>]};<span class="d">0</span>];
+hdel<span class="y">`:ptr.log</span>;
+-<span class="d">1</span> $[<span class="z">.t.F</span>;<span class="k">string</span>[<span class="z">.t.F</span>],<span class="s">&quot; FAILED&quot;</span>;<span class="s">&quot;all passed&quot;</span>];
+exit <span class="z">.t.F</span>
 </pre></div></div></details>
 <div class="lab"><div><h4>2 · The mirror</h4><p><code>mirror.py</code> is <code>ptr.q</code> in NumPy, line for line. Every number in this paper comes from it, and it writes <code>res.json</code>.</p></div>
 <div class="code"><button>copy</button><pre>cd ~/Code/pre-trade-risk && python3 mirror.py</pre></div></div>
 <div class="lab"><div><h4>3 · q against Python</h4><p><code>ptr_check.py</code> runs q embedded through PyKX. It compares the market, the stream, the risk model and every event's decision and utilisation with the mirror. It also checks q's nearest-rank percentiles against NumPy's <code>inverted_cdf</code> on the same latency timings.</p></div>
 <div class="code"><button>copy</button><pre>cd ~/Code/pre-trade-risk && python3 ptr_check.py</pre></div></div>
-<details class="srcfile" id="src-check"><summary><span class="fn">ptr_check.py</span><span class="role">q against the mirror, event by event, through PyKX</span><span class="lc">42 lines</span></summary><div class="body"><div class="code"><button>copy</button><pre>&quot;&quot;&quot;ptr_check.py — ptr.q against mirror.py and NumPy, through PyKX. Every line ends PASS or FAIL.
-Needs: pykx (licensed, so q runs embedded), numpy. Run from the project folder, beside ptr.q, var.q, live_single.csv, mirror.py.&quot;&quot;&quot;
-import numpy as np, pykx as kx, time
-import mirror as M
+<details class="srcfile" id="src-check"><summary><span class="fn">ptr_check.py</span><span class="role">q against the mirror, event by event, through PyKX</span><span class="lc">42 lines</span></summary><div class="body"><div class="code"><button>copy</button><pre><span class="s">&quot;&quot;&quot;ptr_check.py — ptr.q against mirror.py and NumPy, through PyKX. Every line ends PASS or FAIL.
+Needs: pykx (licensed, so q runs embedded), numpy. Run from the project folder, beside ptr.q, var.q, live_single.csv, mirror.py.&quot;&quot;&quot;</span>
+<span class="k">import</span> numpy <span class="k">as</span> <span class="z">np</span>, <span class="z">pykx</span> <span class="k">as</span> <span class="z">kx</span>, time
+<span class="k">import</span> mirror <span class="k">as</span> <span class="z">M</span>
 
-kx.q(&#x27;system &quot;l ptr.q&quot;&#x27;)
-def q(e): return kx.q(e).py()
-def report(name, a, b, tol):
-    d = float(np.max(np.abs(np.asarray(a, float) - np.asarray(b, float)))) if np.size(a) else 0.
-    print(f&#x27;{name:&lt;52} {d:10.3g}  {&quot;PASS&quot; if d &lt;= tol else &quot;FAIL&quot;}&#x27;)
+<span class="z">kx.q</span>(<span class="s">&#x27;system &quot;l ptr.q&quot;&#x27;</span>)
+<span class="k">def</span> q(e): <span class="k">return</span> <span class="z">kx.q</span>(e).py()
+<span class="k">def</span> report(name, a, b, tol):
+    d = <span class="y">float</span>(<span class="z">np.max</span>(<span class="z">np.abs</span>(<span class="z">np.asarray</span>(a, <span class="y">float</span>) - <span class="z">np.asarray</span>(b, <span class="y">float</span>)))) <span class="k">if</span> <span class="z">np.size</span>(a) <span class="k">else</span> <span class="d">0.</span>
+    <span class="y">print</span>(<span class="s">f&#x27;{name:&lt;52} {d:10.3g}  {&quot;PASS&quot; if d &lt;= tol else &quot;FAIL&quot;}&#x27;</span>)
 
 <span class="c"># 1 · the market and the stream, digit for digit</span>
-report(&#x27;NBBO mids: q = mirror&#x27;, np.array(q(&#x27;.ptr.MID&#x27;)), M.MID, 1e-9)
-E = {c: np.array(q(f&#x27;.ptr.E`{c}&#x27;)) for c in (&#x27;t&#x27;, &#x27;side&#x27;, &#x27;qty&#x27;, &#x27;px&#x27;, &#x27;oid&#x27;)}
-for c in E: report(f&#x27;events {c}: q = mirror&#x27;, E[c], M.E[c], 1e-9)
-report(&#x27;events client: q = mirror&#x27;, np.array(q(&#x27;.ptr.CL?.ptr.E`cl&#x27;)), M.E[&#x27;cl&#x27;], 0)
-ks = M.EVN != &#x27;kil&#x27;; ks &amp;= M.EVN != &#x27;unk&#x27;
-report(&#x27;events name: q = mirror&#x27;, np.array(q(&#x27;.ptr.SYM?.ptr.E`sym&#x27;))[ks], M.E[&#x27;sym&#x27;][ks], 0)
-report(&#x27;PORT opening book: q = mirror&#x27;, np.array(q(&#x27;.ptr.POS0&#x27;)), M.POS0, 0)
+report(<span class="s">&#x27;NBBO mids: q = mirror&#x27;</span>, <span class="z">np.array</span>(q(<span class="s">&#x27;.ptr.MID&#x27;</span>)), <span class="z">M.MID</span>, <span class="d">1e-9</span>)
+E = {c: <span class="z">np.array</span>(q(<span class="s">f&#x27;.ptr.E`{c}&#x27;</span>)) <span class="k">for</span> c <span class="k">in</span> (<span class="s">&#x27;t&#x27;</span>, <span class="s">&#x27;side&#x27;</span>, <span class="s">&#x27;qty&#x27;</span>, <span class="s">&#x27;px&#x27;</span>, <span class="s">&#x27;oid&#x27;</span>)}
+<span class="k">for</span> c <span class="k">in</span> E: report(<span class="s">f&#x27;events {c}: q = mirror&#x27;</span>, E[c], <span class="z">M.E</span>[c], <span class="d">1e-9</span>)
+report(<span class="s">&#x27;events client: q = mirror&#x27;</span>, <span class="z">np.array</span>(q(<span class="s">&#x27;.ptr.CL?.ptr.E`cl&#x27;</span>)), <span class="z">M.E</span>[<span class="s">&#x27;cl&#x27;</span>], <span class="d">0</span>)
+ks = <span class="z">M.EVN</span> != <span class="s">&#x27;kil&#x27;</span>; ks &amp;= <span class="z">M.EVN</span> != <span class="s">&#x27;unk&#x27;</span>
+report(<span class="s">&#x27;events name: q = mirror&#x27;</span>, <span class="z">np.array</span>(q(<span class="s">&#x27;.ptr.SYM?.ptr.E`sym&#x27;</span>))[ks], <span class="z">M.E</span>[<span class="s">&#x27;sym&#x27;</span>][ks], <span class="d">0</span>)
+report(<span class="s">&#x27;PORT opening book: q = mirror&#x27;</span>, <span class="z">np.array</span>(q(<span class="s">&#x27;.ptr.POS0&#x27;</span>)), <span class="z">M.POS0</span>, <span class="d">0</span>)
 
 <span class="c"># 2 · the risk model, and sigma against NumPy&#x27;s own algebra</span>
-report(&#x27;F: q = mirror&#x27;, np.array(q(&#x27;.ptr.F&#x27;)), M.FH, 1e-15)
-report(&#x27;D: q = mirror&#x27;, np.array(q(&#x27;.ptr.D&#x27;)), M.DH, 1e-15)
-S = np.array(q(&#x27;.ptr.SIG&#x27;)); report(&#x27;B F B\&#x27; + D: q = mirror&#x27;, S, M.SIG, 1e-15)
-x = np.array(q(&#x27;(((.ptr.pos 5)+.ptr.rb 5)-.ptr.rs 5)*.ptr.MID[;3599]&#x27;))
-report(&#x27;sigma, PORT at the close: q vs numpy&#x27;, [q(&#x27;.ptr.frisk[(((.ptr.pos 5)+.ptr.rb 5)-.ptr.rs 5)*.ptr.MID[;3599]]&#x27;)], [np.sqrt(x @ M.SIG @ x)], 1e-6)
-report(&#x27;Euler contributions: q vs mirror&#x27;, q(&#x27;(.ptr.eod[] 5)`contrib&#x27;), M.euler(x)[&#x27;contrib&#x27;], 1e-6)
+report(<span class="s">&#x27;F: q = mirror&#x27;</span>, <span class="z">np.array</span>(q(<span class="s">&#x27;.ptr.F&#x27;</span>)), <span class="z">M.FH</span>, <span class="d">1e-15</span>)
+report(<span class="s">&#x27;D: q = mirror&#x27;</span>, <span class="z">np.array</span>(q(<span class="s">&#x27;.ptr.D&#x27;</span>)), <span class="z">M.DH</span>, <span class="d">1e-15</span>)
+S = <span class="z">np.array</span>(q(<span class="s">&#x27;.ptr.SIG&#x27;</span>)); report(<span class="s">&#x27;B F B\&#x27; + D: q = mirror&#x27;</span>, S, <span class="z">M.SIG</span>, <span class="d">1e-15</span>)
+x = <span class="z">np.array</span>(q(<span class="s">&#x27;(((.ptr.pos 5)+.ptr.rb 5)-.ptr.rs 5)*.ptr.MID[;3599]&#x27;</span>))
+report(<span class="s">&#x27;sigma, PORT at the close: q vs numpy&#x27;</span>, [q(<span class="s">&#x27;.ptr.frisk[(((.ptr.pos 5)+.ptr.rb 5)-.ptr.rs 5)*.ptr.MID[;3599]]&#x27;</span>)], [<span class="z">np.sqrt</span>(x @ <span class="z">M.SIG</span> @ x)], <span class="d">1e-6</span>)
+report(<span class="s">&#x27;Euler contributions: q vs mirror&#x27;</span>, q(<span class="s">&#x27;(.ptr.eod[] 5)`contrib&#x27;</span>), <span class="z">M.euler</span>(x)[<span class="s">&#x27;contrib&#x27;</span>], <span class="d">1e-6</span>)
 
 <span class="c"># 3 · every decision, event by event</span>
-R, St = M.run()
-report(&#x27;reason codes, every event: q = mirror&#x27;, np.array(q(&#x27;.ptr.R`rsn&#x27;)), R[&#x27;rsn&#x27;], 0)
-report(&#x27;failure masks, every event: q = mirror&#x27;, np.array(q(&#x27;.ptr.R`msk&#x27;)), R[&#x27;msk&#x27;], 0)
-Uq = np.array(q(&#x27;.ptr.R`u&#x27;), float); m = ~np.isnan(R[&#x27;U&#x27;][:, 0])
-report(&#x27;utilisations, every checked order: q = mirror&#x27;, Uq[m], R[&#x27;U&#x27;][m], 1e-9)
-report(&#x27;positions at the close: q = mirror&#x27;, np.array(q(&#x27;.ptr.pos&#x27;)), St[&#x27;pos&#x27;], 0)
+R, St = <span class="z">M.run</span>()
+report(<span class="s">&#x27;reason codes, every event: q = mirror&#x27;</span>, <span class="z">np.array</span>(q(<span class="s">&#x27;.ptr.R`rsn&#x27;</span>)), R[<span class="s">&#x27;rsn&#x27;</span>], <span class="d">0</span>)
+report(<span class="s">&#x27;failure masks, every event: q = mirror&#x27;</span>, <span class="z">np.array</span>(q(<span class="s">&#x27;.ptr.R`msk&#x27;</span>)), R[<span class="s">&#x27;msk&#x27;</span>], <span class="d">0</span>)
+Uq = <span class="z">np.array</span>(q(<span class="s">&#x27;.ptr.R`u&#x27;</span>), <span class="y">float</span>); m = ~<span class="z">np.isnan</span>(R[<span class="s">&#x27;U&#x27;</span>][:, <span class="d">0</span>])
+report(<span class="s">&#x27;utilisations, every checked order: q = mirror&#x27;</span>, Uq[m], R[<span class="s">&#x27;U&#x27;</span>][m], <span class="d">1e-9</span>)
+report(<span class="s">&#x27;positions at the close: q = mirror&#x27;</span>, <span class="z">np.array</span>(q(<span class="s">&#x27;.ptr.pos&#x27;</span>)), St[<span class="s">&#x27;pos&#x27;</span>], <span class="d">0</span>)
 
 <span class="c"># 4 · latency: q times the handler; q&#x27;s nearest-rank percentiles against numpy&#x27;s inverted_cdf on the same timings</span>
-kx.q(&#x27;.ptr.reset[.ptr.LIM;1b]; LT:{a:.z.n; .ptr.on x; &quot;j&quot;$.z.n-a} each .ptr.E&#x27;)
-L = np.array(q(&#x27;LT&#x27;))
-p = [.5, .9, .99, .999]
-report(&#x27;percentiles: q .ptr.pct = numpy inverted_cdf&#x27;, q(f&#x27;.ptr.pct[{&quot; &quot;.join(map(str, p))};LT]&#x27;), np.quantile(L, p, method=&#x27;inverted_cdf&#x27;), 0)
-print(f&#x27;{&quot;handler, ns: p50 p99 p99.9&quot;:&lt;52} {np.quantile(L, p, method=&quot;inverted_cdf&quot;)[[0, 2, 3]]}&#x27;)
+<span class="z">kx.q</span>(<span class="s">&#x27;.ptr.reset[.ptr.LIM;1b]; LT:{a:.z.n; .ptr.on x; &quot;j&quot;$.z.n-a} each .ptr.E&#x27;</span>)
+L = <span class="z">np.array</span>(q(<span class="s">&#x27;LT&#x27;</span>))
+p = [<span class="d">.5</span>, <span class="d">.9</span>, <span class="d">.99</span>, <span class="d">.999</span>]
+report(<span class="s">&#x27;percentiles: q .ptr.pct = numpy inverted_cdf&#x27;</span>, q(<span class="s">f&#x27;.ptr.pct[{&quot; &quot;.join(map(str, p))};LT]&#x27;</span>), <span class="z">np.quantile</span>(L, p, method=<span class="s">&#x27;inverted_cdf&#x27;</span>), <span class="d">0</span>)
+<span class="y">print</span>(<span class="s">f&#x27;{&quot;handler, ns: p50 p99 p99.9&quot;:&lt;52} {np.quantile(L, p, method=&quot;inverted_cdf&quot;)[[0, 2, 3]]}&#x27;</span>)
 </pre></div></div></details>
 <div class="lab"><div><h4>4 · Latency</h4><p><code>lat.q</code> times every event through the handler, the stateless checks per order and in batch, and σ full against O(k). It writes <code>lat.json</code>, which the Latency section reads.</p></div>
 <div class="code"><button>copy</button><pre>cd ~/Code/pre-trade-risk && q lat.q</pre></div></div>
 <details class="srcfile" id="src-lat"><summary><span class="fn">lat.q</span><span class="role">latency, per event and per check</span><span class="lc">33 lines</span></summary><div class="body"><div class="code"><button>copy</button><pre><span class="c">/ lat.q - how long a check takes. Run: q lat.q   (writes lat.json, which the paper reads)</span>
 <span class="c">/ q is not the hot path (see the paper); these numbers say what the q engine costs, so replay and calibration can be planned.</span>
-system&quot;l ptr.q&quot;;
-tm:{[f;x] a:.z.n; f x; &quot;j&quot;$.z.n-a};                                            <span class="c">/ one call, in nanoseconds</span>
-.ptr.reset[.ptr.LIM;1b]; {.ptr.on x} each 2000#.ptr.E;                         <span class="c">/ warm up</span>
-.ptr.reset[.ptr.LIM;1b];
-L:([] ev:.ptr.E`ev; ns:tm[.ptr.on] each .ptr.E);                              <span class="c">/ every event, timed through the whole handler</span>
-pq:.5 .9 .99 .999;
-byev:{[L;p] exec .ptr.pct[p;ns] by ev from L}[L;pq];
-chk:select from L where ev in`new`amd;
+<span class="k">system</span><span class="s">&quot;l ptr.q&quot;</span>;
+tm:{[f;x] a:<span class="z">.z.n</span>; f x; <span class="s">&quot;j&quot;</span>$<span class="z">.z.n</span>-a};                                            <span class="c">/ one call, in nanoseconds</span>
+<span class="z">.ptr.reset</span>[<span class="z">.ptr.LIM</span>;<span class="d">1b</span>]; {<span class="z">.ptr.on</span> x} <span class="k">each</span> <span class="d">2000</span>#<span class="z">.ptr.E</span>;                         <span class="c">/ warm up</span>
+<span class="z">.ptr.reset</span>[<span class="z">.ptr.LIM</span>;<span class="d">1b</span>];
+L:([] ev:<span class="z">.ptr.E</span><span class="y">`ev</span>; ns:tm[<span class="z">.ptr.on</span>] <span class="k">each</span> <span class="z">.ptr.E</span>);                              <span class="c">/ every event, timed through the whole handler</span>
+pq:<span class="d">.5</span> <span class="d">.9</span> <span class="d">.99</span> <span class="d">.999</span>;
+byev:{[L;p] <span class="k">exec</span> <span class="z">.ptr.pct</span>[p;ns] <span class="k">by</span> ev <span class="k">from</span> L}[L;pq];
+chk:<span class="k">select</span> <span class="k">from</span> L <span class="k">where</span> ev <span class="k">in</span><span class="y">`new</span><span class="y">`amd</span>;
 <span class="c">/ the stateless checks, per order against columnar on the whole batch: fat finger and collar</span>
-N:select from .ptr.EQ where ev=`new; ci:.ptr.CL?N`cl; si:.ptr.SYM?N`sym; k:N[`t] div .ptr.NS;
-one:{[i] (N[`qty] i)&gt;.ptr.LIM[`maxq] ci i; ((N[`qty] i)*N[`px] i)&gt;.ptr.LIM[`maxn] ci i;
-  (abs -1+(N[`px] i)%.ptr.MID[si i;k i])&gt;.ptr.LIM[`coll] si i};
-a:.z.n; one each til count N; per:(&quot;j&quot;$.z.n-a)%count N;
-a:.z.n; (N[`qty]&gt;.ptr.LIM[`maxq] ci; (N[`qty]*N`px)&gt;.ptr.LIM[`maxn] ci; (abs -1+N[`px]%.ptr.MID ./: si,&#x27;k)&gt;.ptr.LIM[`coll] si);
-bat:(&quot;j&quot;$.z.n-a)%count N;
+N:<span class="k">select</span> <span class="k">from</span> <span class="z">.ptr.EQ</span> <span class="k">where</span> ev=<span class="y">`new</span>; ci:<span class="z">.ptr.CL</span>?N<span class="y">`cl</span>; si:<span class="z">.ptr.SYM</span>?N<span class="y">`sym</span>; k:N[<span class="y">`t</span>] <span class="k">div</span> <span class="z">.ptr.NS</span>;
+one:{[i] (N[<span class="y">`qty</span>] i)&gt;<span class="z">.ptr.LIM</span>[<span class="y">`maxq</span>] ci i; ((N[<span class="y">`qty</span>] i)*N[<span class="y">`px</span>] i)&gt;<span class="z">.ptr.LIM</span>[<span class="y">`maxn</span>] ci i;
+  (<span class="k">abs</span> -<span class="d">1</span>+(N[<span class="y">`px</span>] i)%<span class="z">.ptr.MID</span>[si i;k i])&gt;<span class="z">.ptr.LIM</span>[<span class="y">`coll</span>] si i};
+a:<span class="z">.z.n</span>; one <span class="k">each</span> <span class="k">til</span> <span class="k">count</span> N; per:(<span class="s">&quot;j&quot;</span>$<span class="z">.z.n</span>-a)%<span class="k">count</span> N;
+a:<span class="z">.z.n</span>; (N[<span class="y">`qty</span>]&gt;<span class="z">.ptr.LIM</span>[<span class="y">`maxq</span>] ci; (N[<span class="y">`qty</span>]*N<span class="y">`px</span>)&gt;<span class="z">.ptr.LIM</span>[<span class="y">`maxn</span>] ci; (<span class="k">abs</span> -<span class="d">1</span>+N[<span class="y">`px</span>]%<span class="z">.ptr.MID</span> ./: si,&#x27;k)&gt;<span class="z">.ptr.LIM</span>[<span class="y">`coll</span>] si);
+bat:(<span class="s">&quot;j&quot;</span>$<span class="z">.z.n</span>-a)%<span class="k">count</span> N;
 <span class="c">/ factor sigma: the full x&#x27;Sx against the O(k) update</span>
-x:(((.ptr.pos 5)+.ptr.rb 5)-.ptr.rs 5)*.ptr.MID[;3599];
-a:.z.n; do[100000; .ptr.frisk x]; full:(&quot;j&quot;$.z.n-a)%100000;
-a:.z.n; do[100000; .ptr.dvar[x;1;1e6]]; inc:(&quot;j&quot;$.z.n-a)%100000;
-R:`checked`all`byev`stateless`factor`n`version!(
-  `p50`p90`p99`p999`max`jitter!(.ptr.pct[pq;chk`ns],(max chk`ns),(.ptr.pct[.999;chk`ns])-.ptr.pct[.5;chk`ns]);
-  `p50`p90`p99`p999`max!(.ptr.pct[pq;L`ns],max L`ns);
+x:(((<span class="z">.ptr.pos</span> <span class="d">5</span>)+<span class="z">.ptr.rb</span> <span class="d">5</span>)-<span class="z">.ptr.rs</span> <span class="d">5</span>)*<span class="z">.ptr.MID</span>[;<span class="d">3599</span>];
+a:<span class="z">.z.n</span>; do[<span class="d">100000</span>; <span class="z">.ptr.frisk</span> x]; full:(<span class="s">&quot;j&quot;</span>$<span class="z">.z.n</span>-a)%<span class="d">100000</span>;
+a:<span class="z">.z.n</span>; do[<span class="d">100000</span>; <span class="z">.ptr.dvar</span>[x;<span class="d">1</span>;<span class="d">1e6</span>]]; inc:(<span class="s">&quot;j&quot;</span>$<span class="z">.z.n</span>-a)%<span class="d">100000</span>;
+R:<span class="y">`checked</span><span class="y">`all</span><span class="y">`byev</span><span class="y">`stateless</span><span class="y">`factor</span><span class="y">`n</span><span class="y">`version</span>!(
+  <span class="y">`p50</span><span class="y">`p90</span><span class="y">`p99</span><span class="y">`p999</span><span class="y">`max</span><span class="y">`jitter</span>!(<span class="z">.ptr.pct</span>[pq;chk<span class="y">`ns</span>],(<span class="k">max</span> chk<span class="y">`ns</span>),(<span class="z">.ptr.pct</span>[<span class="d">.999</span>;chk<span class="y">`ns</span>])-<span class="z">.ptr.pct</span>[<span class="d">.5</span>;chk<span class="y">`ns</span>]);
+  <span class="y">`p50</span><span class="y">`p90</span><span class="y">`p99</span><span class="y">`p999</span><span class="y">`max</span>!(<span class="z">.ptr.pct</span>[pq;L<span class="y">`ns</span>],<span class="k">max</span> L<span class="y">`ns</span>);
   byev;
-  `perorder`batch!(per;bat);
-  `full`incremental!(full;inc);
-  count L; .z.K);
-`:lat.json 0: enlist .j.j R;
--1 &quot;per checked order, ns: &quot;,-3!R`checked;
--1 &quot;stateless, per order vs batch, ns: &quot;,-3!R`stateless;
--1 &quot;factor sigma, full vs O(k), ns: &quot;,-3!R`factor;
-exit 0
+  <span class="y">`perorder</span><span class="y">`batch</span>!(per;bat);
+  <span class="y">`full</span><span class="y">`incremental</span>!(full;inc);
+  <span class="k">count</span> L; <span class="z">.z.K</span>);
+<span class="y">`:lat.json</span> <span class="d">0</span>: <span class="k">enlist</span> <span class="z">.j.j</span> R;
+-<span class="d">1</span> <span class="s">&quot;per checked order, ns: &quot;</span>,-<span class="d">3</span>!R<span class="y">`checked</span>;
+-<span class="d">1</span> <span class="s">&quot;stateless, per order vs batch, ns: &quot;</span>,-<span class="d">3</span>!R<span class="y">`stateless</span>;
+-<span class="d">1</span> <span class="s">&quot;factor sigma, full vs O(k), ns: &quot;</span>,-<span class="d">3</span>!R<span class="y">`factor</span>;
+exit <span class="d">0</span>
 </pre></div></div></details>
 <div class="lab"><div><h4>5 · Live, behind a tickerplant</h4><p>The same engine as a <b>live shadow</b>: it sees every order a moment after the gate does, and cannot stop one. In production the inline gate holds the reject path, and the desk's kill switch sends a mass cancel to the venues; <code>kill</code> in <code>mon.q</code> reaches only this shadow. <code>feed.q</code> plays the session into KX's <code>tick.q</code>, each second's NBBO before its orders. <code>risk.q</code> subscribes, runs <code>.ptr.on</code> in <code>upd</code> on prices from the wire, and publishes every decision as a <code>risk</code> row. The RDB keeps them, and <code>mon.q</code> is the desk's console. <code>same[]</code> checks every live decision against the batch run: pass or fail, reason, failure mask, value and limit. Stop <code>risk.q</code> mid-session and start it again: it replays the log with <code>-11!</code>, publishes nothing until it has caught up, and carries on.</p></div>
 <div class="code"><button>copy</button><pre>cd ~/Code/pre-trade-risk && ./setup.sh
@@ -757,66 +774,66 @@ cd ~/Code/pre-trade-risk && q mon.q</pre></div></div>
 <details class="srcfile" id="src-risk"><summary><span class="fn">risk.q</span><span class="role">the live shadow: subscribes, checks, publishes decisions</span><span class="lc">16 lines</span></summary><div class="body"><div class="code"><button>copy</button><pre><span class="c">/ risk.q - the gate, live: subscribes to quotes and order events, runs every check, publishes each decision as `risk.</span>
 <span class="c">/ On start it replays the tickerplant log first, without publishing, so a restart rebuilds the state where it stopped.</span>
 <span class="c">/ usage: q risk.q :5020 -p 5022</span>
-.ptr.live:1b; system&quot;l ptr.q&quot;;
-.ptr.reset[.ptr.LIM;1b]; .ptr.MID:(.ptr.NSY;.ptr.SECS)#0n;                      <span class="c">/ the NBBO comes off the wire</span>
-.live.h:hopen`$&quot;:&quot;,first .z.x; .live.pub:1b; .live.n:0;
-.live.dec:{[r] d:.ptr.on `t`cl`sym`side`qty`px`ev`oid!r`et`cl`sym`side`qty`px`ev`oid; .live.n+:1;
-  if[.live.pub; neg[.live.h](&quot;.u.upd&quot;;`risk;(r`sym;r`eid;r`cl;r`ev;r`oid;d`ok;.ptr.RS d`rsn;d`val;d`lim;d`msk),d`u)];}
-.live.tab:{[t;x] c:.live.cols t; $[98=type x;x;0&gt;type first x;enlist c!x;flip c!x]}  <span class="c">/ live: a table; from the log: lists</span>
-upd:{[t;x] if[not t in`quote`ord; :()]; x:.live.tab[t;x];
-  $[t=`quote;{.[`.ptr.MID;(.ptr.SYM?x`sym;x`k);:;(x[`bid]+x`ask)%2]} each x;.live.dec each x];}
-.live.start:{[] s:.live.h&quot;(.u.sub[`quote;`];.u.sub[`ord;`];.u.i;.u.L)&quot;;
-  .live.cols:`quote`ord!cols each (last s 0;last s 1);
-  .live.pub:0b; if[not null s 3; -11!(s 2;s 3)]; .live.pub:1b;
-  -1 &quot;risk: replayed &quot;,string[.live.n],&quot; events from the log; live from here&quot;;}
-.live.start[];
+<span class="z">.ptr.live</span>:<span class="d">1b</span>; <span class="k">system</span><span class="s">&quot;l ptr.q&quot;</span>;
+<span class="z">.ptr.reset</span>[<span class="z">.ptr.LIM</span>;<span class="d">1b</span>]; <span class="z">.ptr.MID</span>:(<span class="z">.ptr.NSY</span>;<span class="z">.ptr.SECS</span>)#<span class="d">0n</span>;                      <span class="c">/ the NBBO comes off the wire</span>
+<span class="z">.live.h</span>:<span class="k">hopen</span><span class="y">`</span>$<span class="s">&quot;:&quot;</span>,<span class="k">first</span> <span class="z">.z.x</span>; <span class="z">.live.pub</span>:<span class="d">1b</span>; <span class="z">.live.n</span>:<span class="d">0</span>;
+<span class="z">.live.dec</span>:{[r] d:<span class="z">.ptr.on</span> <span class="y">`t</span><span class="y">`cl</span><span class="y">`sym</span><span class="y">`side</span><span class="y">`qty</span><span class="y">`px</span><span class="y">`ev</span><span class="y">`oid</span>!r<span class="y">`et</span><span class="y">`cl</span><span class="y">`sym</span><span class="y">`side</span><span class="y">`qty</span><span class="y">`px</span><span class="y">`ev</span><span class="y">`oid</span>; <span class="z">.live.n</span>+:<span class="d">1</span>;
+  <span class="k">if</span>[<span class="z">.live.pub</span>; <span class="k">neg</span>[<span class="z">.live.h</span>](<span class="s">&quot;.u.upd&quot;</span>;<span class="y">`risk</span>;(r<span class="y">`sym</span>;r<span class="y">`eid</span>;r<span class="y">`cl</span>;r<span class="y">`ev</span>;r<span class="y">`oid</span>;d<span class="y">`ok</span>;<span class="z">.ptr.RS</span> d<span class="y">`rsn</span>;d<span class="y">`val</span>;d<span class="y">`lim</span>;d<span class="y">`msk</span>),d<span class="y">`u</span>)];}
+<span class="z">.live.tab</span>:{[t;x] c:<span class="z">.live.cols</span> t; $[<span class="d">98</span>=<span class="k">type</span> x;x;<span class="d">0</span>&gt;<span class="k">type</span> <span class="k">first</span> x;<span class="k">enlist</span> c!x;<span class="k">flip</span> c!x]}  <span class="c">/ live: a table; from the log: lists</span>
+upd:{[t;x] <span class="k">if</span>[<span class="k">not</span> t <span class="k">in</span><span class="y">`quote</span><span class="y">`ord</span>; :()]; x:<span class="z">.live.tab</span>[t;x];
+  $[t=<span class="y">`quote</span>;{.[<span class="y">`.ptr.MID</span>;(<span class="z">.ptr.SYM</span>?x<span class="y">`sym</span>;x<span class="y">`k</span>);:;(x[<span class="y">`bid</span>]+x<span class="y">`ask</span>)%<span class="d">2</span>]} <span class="k">each</span> x;<span class="z">.live.dec</span> <span class="k">each</span> x];}
+<span class="z">.live.start</span>:{[] s:<span class="z">.live.h</span><span class="s">&quot;(.u.sub[`quote;`];.u.sub[`ord;`];.u.i;.u.L)&quot;</span>;
+  <span class="z">.live.cols</span>:<span class="y">`quote</span><span class="y">`ord</span>!<span class="k">cols</span> <span class="k">each</span> (<span class="k">last</span> s <span class="d">0</span>;<span class="k">last</span> s <span class="d">1</span>);
+  <span class="z">.live.pub</span>:<span class="d">0b</span>; <span class="k">if</span>[<span class="k">not</span> <span class="k">null</span> s <span class="d">3</span>; -<span class="d">11</span>!(s <span class="d">2</span>;s <span class="d">3</span>)]; <span class="z">.live.pub</span>:<span class="d">1b</span>;
+  -<span class="d">1</span> <span class="s">&quot;risk: replayed &quot;</span>,<span class="k">string</span>[<span class="z">.live.n</span>],<span class="s">&quot; events from the log; live from here&quot;</span>;}
+<span class="z">.live.start</span>[];
 </pre></div></div></details>
 <details class="srcfile" id="src-feed"><summary><span class="fn">feed.q · mon.q · sym.q</span><span class="role">the feed, the desk console, the schema</span><span class="lc">42 lines</span></summary><div class="body"><div class="code"><button>copy</button><pre><span class="c">/ feed.q - plays the session into the tickerplant: each second&#x27;s NBBO first, then the order events up to that moment.</span>
 <span class="c">/ usage: q feed.q :5020 [-speed 30]      speed 30 plays the hour in two minutes</span>
-.ptr.live:1b; system&quot;l ptr.q&quot;;
-o:.Q.opt .z.x; .f.sp:$[`speed in key o;&quot;J&quot;$first o`speed;30];
-.f.h:hopen`$&quot;:&quot;,first .z.x; .f.i:0; .f.k:-1; .f.t0:.z.p; .f.n:count .ptr.E;
-.f.q:{[k] neg[.f.h](&quot;.u.upd&quot;;`quote;(.ptr.SYM;.ptr.NSY#k;.ptr.BID[;k];.ptr.ASK[;k]))};
-.f.o:{[r] neg[.f.h](&quot;.u.upd&quot;;`ord;(r`sym;r`eid;r`cl;r`side;r`qty;r`px;r`ev;r`oid;r`t))};
-.z.ts:{now:.f.sp*&quot;j&quot;$.z.p-.f.t0; k:(.ptr.SECS-1)&amp;now div .ptr.NS;               <span class="c">/ session time, ns, and its second</span>
-  if[k&gt;.f.k; .f.q each (.f.k+1)+til k-.f.k; .f.k:k];                            <span class="c">/ quotes before the orders they price</span>
-  j:.ptr.E[`t] bin now; if[j&gt;=.f.i; .f.o .ptr.E .f.i+til 1+j-.f.i; .f.i:j+1];
-  if[.f.i&gt;=.f.n; system&quot;t 0&quot;; .f.h&quot;::&quot;; -1 &quot;feed: session done, &quot;,string[.f.n],&quot; events&quot;; exit 0]}   <span class="c">/ a sync call flushes the async queue before exit</span>
--1 &quot;feed: &quot;,string[.f.n],&quot; events at &quot;,string[.f.sp],&quot;x&quot;;
-\t 10
+<span class="z">.ptr.live</span>:<span class="d">1b</span>; <span class="k">system</span><span class="s">&quot;l ptr.q&quot;</span>;
+o:<span class="z">.Q.opt</span> <span class="z">.z.x</span>; <span class="z">.f.sp</span>:$[<span class="y">`speed</span> <span class="k">in</span> <span class="k">key</span> o;<span class="s">&quot;J&quot;</span>$<span class="k">first</span> o<span class="y">`speed</span>;<span class="d">30</span>];
+<span class="z">.f.h</span>:<span class="k">hopen</span><span class="y">`</span>$<span class="s">&quot;:&quot;</span>,<span class="k">first</span> <span class="z">.z.x</span>; <span class="z">.f.i</span>:<span class="d">0</span>; <span class="z">.f.k</span>:-<span class="d">1</span>; <span class="z">.f.t0</span>:<span class="z">.z.p</span>; <span class="z">.f.n</span>:<span class="k">count</span> <span class="z">.ptr.E</span>;
+<span class="z">.f.q</span>:{[k] <span class="k">neg</span>[<span class="z">.f.h</span>](<span class="s">&quot;.u.upd&quot;</span>;<span class="y">`quote</span>;(<span class="z">.ptr.SYM</span>;<span class="z">.ptr.NSY</span>#k;<span class="z">.ptr.BID</span>[;k];<span class="z">.ptr.ASK</span>[;k]))};
+<span class="z">.f.o</span>:{[r] <span class="k">neg</span>[<span class="z">.f.h</span>](<span class="s">&quot;.u.upd&quot;</span>;<span class="y">`ord</span>;(r<span class="y">`sym</span>;r<span class="y">`eid</span>;r<span class="y">`cl</span>;r<span class="y">`side</span>;r<span class="y">`qty</span>;r<span class="y">`px</span>;r<span class="y">`ev</span>;r<span class="y">`oid</span>;r<span class="y">`t</span>))};
+<span class="z">.z.ts</span>:{now:<span class="z">.f.sp</span>*<span class="s">&quot;j&quot;</span>$<span class="z">.z.p</span>-<span class="z">.f.t0</span>; k:(<span class="z">.ptr.SECS</span>-<span class="d">1</span>)&amp;now <span class="k">div</span> <span class="z">.ptr.NS</span>;               <span class="c">/ session time, ns, and its second</span>
+  <span class="k">if</span>[k&gt;<span class="z">.f.k</span>; <span class="z">.f.q</span> <span class="k">each</span> (<span class="z">.f.k</span>+<span class="d">1</span>)+<span class="k">til</span> k-<span class="z">.f.k</span>; <span class="z">.f.k</span>:k];                            <span class="c">/ quotes before the orders they price</span>
+  j:<span class="z">.ptr.E</span>[<span class="y">`t</span>] bin now; <span class="k">if</span>[j&gt;=<span class="z">.f.i</span>; <span class="z">.f.o</span> <span class="z">.ptr.E</span> <span class="z">.f.i</span>+<span class="k">til</span> <span class="d">1</span>+j-<span class="z">.f.i</span>; <span class="z">.f.i</span>:j+<span class="d">1</span>];
+  <span class="k">if</span>[<span class="z">.f.i</span>&gt;=<span class="z">.f.n</span>; <span class="k">system</span><span class="s">&quot;t 0&quot;</span>; <span class="z">.f.h</span><span class="s">&quot;::&quot;</span>; -<span class="d">1</span> <span class="s">&quot;feed: session done, &quot;</span>,<span class="k">string</span>[<span class="z">.f.n</span>],<span class="s">&quot; events&quot;</span>; exit <span class="d">0</span>]}   <span class="c">/ a sync call flushes the async queue before exit</span>
+-<span class="d">1</span> <span class="s">&quot;feed: &quot;</span>,<span class="k">string</span>[<span class="z">.f.n</span>],<span class="s">&quot; events at &quot;</span>,<span class="k">string</span>[<span class="z">.f.sp</span>],<span class="s">&quot;x&quot;</span>;
+\t <span class="d">10</span>
 
 
 <span class="c">/ mon.q - the desk&#x27;s console: refusals, evidence, utilisation, a client&#x27;s book, the kill switch, and live = batch.</span>
 <span class="c">/ usage: q mon.q      (TP 5020, RDB 5021, RISK 5022)</span>
-rdb:hopen`::5021; tp:hopen`::5020; gate:hopen`::5022;
-rej:{rdb&quot;select n:count i by reason,cl from risk where not ok,ev in`new`amd&quot;}                 <span class="c">/ refusals by reason and client</span>
-ev:{[n] rdb({select [neg x] time,eid,cl,sym,ev,reason,val,lim from risk where not ok,ev in`new`amd};n)}   <span class="c">/ the last n</span>
-util:{rdb&quot;select pos:max upos,gross:max ugross,net:max unet,credit:max ucred,factor:max ufact,liquidity:max uliq by cl from risk where ok,not null upos&quot;}
-book:{[c] gate({[c] i:.ptr.CL?c; k:last where not null .ptr.MID 0; p:.ptr.pos i;               <span class="c">/ shares and dollars, at the last mid</span>
-  flip`sym`shares`dollars!(.ptr.SYM;p;p*.ptr.MID[;k])};c)}
-sigma:{[c] gate({[c] i:.ptr.CL?c; k:last where not null .ptr.MID 0;                                  <span class="c">/ one-day sigma, factor and specific</span>
-  .ptr.euler (((.ptr.pos i)+.ptr.rb i)-.ptr.rs i)*.ptr.MID[;k]};c)}
-kill:{[c] neg[tp](&quot;.u.upd&quot;;`ord;(`;-1;c;0;0f;0f;`kil;-1;0))}                                 <span class="c">/ from the desk, through the tickerplant</span>
-unkill:{[c] neg[tp](&quot;.u.upd&quot;;`ord;(`;-1;c;0;0f;0f;`unk;-1;0))}
-same:{[] .ptr.live:0b; system&quot;l ptr.q&quot;; L:rdb&quot;select eid,ok,reason,msk,val,lim from risk where eid&gt;=0&quot;;   <span class="c">/ every live decision, against the batch run</span>
-  B:select eid,ok,reason:.ptr.RS rsn,msk,val,lim from .ptr.R where eid in L`eid;
-  if[count[L]&lt;&gt;count B; :&quot;live has &quot;,string[count L],&quot; decisions, batch &quot;,string count B];
-  d:sum not (&amp;/)((L`ok)=B`ok;(L`reason)=B`reason;(L`msk)=B`msk;(L[`val]~&#x27;B`val)|1e-9&gt;abs (L`val)-B`val;(L[`lim]~&#x27;B`lim)|1e-9&gt;abs (L`lim)-B`lim);
-  $[0=d;&quot;live = batch: &quot;,string[count L],&quot; decisions, every pass, reason, mask, value and limit&quot;;&quot;live and batch differ at &quot;,string[d],&quot; events&quot;]}
--1 &quot;mon: rej[]  ev 10  util[]  book`PORT  sigma`PORT  kill`PROP  unkill`PROP  same[]&quot;;
+rdb:<span class="k">hopen</span><span class="y">`::5021</span>; tp:<span class="k">hopen</span><span class="y">`::5020</span>; gate:<span class="k">hopen</span><span class="y">`::5022</span>;
+rej:{rdb<span class="s">&quot;select n:count i by reason,cl from risk where not ok,ev in`new`amd&quot;</span>}                 <span class="c">/ refusals by reason and client</span>
+ev:{[n] rdb({<span class="k">select</span> [<span class="k">neg</span> x] time,eid,cl,sym,ev,reason,val,lim <span class="k">from</span> risk <span class="k">where</span> <span class="k">not</span> ok,ev <span class="k">in</span><span class="y">`new</span><span class="y">`amd</span>};n)}   <span class="c">/ the last n</span>
+util:{rdb<span class="s">&quot;select pos:max upos,gross:max ugross,net:max unet,credit:max ucred,factor:max ufact,liquidity:max uliq by cl from risk where ok,not null upos&quot;</span>}
+book:{[c] gate({[c] i:<span class="z">.ptr.CL</span>?c; k:<span class="k">last</span> <span class="k">where</span> <span class="k">not</span> <span class="k">null</span> <span class="z">.ptr.MID</span> <span class="d">0</span>; p:<span class="z">.ptr.pos</span> i;               <span class="c">/ shares and dollars, at the last mid</span>
+  <span class="k">flip</span><span class="y">`sym</span><span class="y">`shares</span><span class="y">`dollars</span>!(<span class="z">.ptr.SYM</span>;p;p*<span class="z">.ptr.MID</span>[;k])};c)}
+sigma:{[c] gate({[c] i:<span class="z">.ptr.CL</span>?c; k:<span class="k">last</span> <span class="k">where</span> <span class="k">not</span> <span class="k">null</span> <span class="z">.ptr.MID</span> <span class="d">0</span>;                                  <span class="c">/ one-day sigma, factor and specific</span>
+  <span class="z">.ptr.euler</span> (((<span class="z">.ptr.pos</span> i)+<span class="z">.ptr.rb</span> i)-<span class="z">.ptr.rs</span> i)*<span class="z">.ptr.MID</span>[;k]};c)}
+kill:{[c] <span class="k">neg</span>[tp](<span class="s">&quot;.u.upd&quot;</span>;<span class="y">`ord</span>;(<span class="y">`</span>;-<span class="d">1</span>;c;<span class="d">0</span>;<span class="d">0f</span>;<span class="d">0f</span>;<span class="y">`kil</span>;-<span class="d">1</span>;<span class="d">0</span>))}                                 <span class="c">/ from the desk, through the tickerplant</span>
+unkill:{[c] <span class="k">neg</span>[tp](<span class="s">&quot;.u.upd&quot;</span>;<span class="y">`ord</span>;(<span class="y">`</span>;-<span class="d">1</span>;c;<span class="d">0</span>;<span class="d">0f</span>;<span class="d">0f</span>;<span class="y">`unk</span>;-<span class="d">1</span>;<span class="d">0</span>))}
+same:{[] <span class="z">.ptr.live</span>:<span class="d">0b</span>; <span class="k">system</span><span class="s">&quot;l ptr.q&quot;</span>; L:rdb<span class="s">&quot;select eid,ok,reason,msk,val,lim from risk where eid&gt;=0&quot;</span>;   <span class="c">/ every live decision, against the batch run</span>
+  B:<span class="k">select</span> eid,ok,reason:<span class="z">.ptr.RS</span> rsn,msk,val,lim <span class="k">from</span> <span class="z">.ptr.R</span> <span class="k">where</span> eid <span class="k">in</span> L<span class="y">`eid</span>;
+  <span class="k">if</span>[<span class="k">count</span>[L]&lt;&gt;<span class="k">count</span> B; :<span class="s">&quot;live has &quot;</span>,<span class="k">string</span>[<span class="k">count</span> L],<span class="s">&quot; decisions, batch &quot;</span>,<span class="k">string</span> <span class="k">count</span> B];
+  d:<span class="k">sum</span> <span class="k">not</span> (&amp;/)((L<span class="y">`ok</span>)=B<span class="y">`ok</span>;(L<span class="y">`reason</span>)=B<span class="y">`reason</span>;(L<span class="y">`msk</span>)=B<span class="y">`msk</span>;(L[<span class="y">`val</span>]~&#x27;B<span class="y">`val</span>)|<span class="d">1e-9</span>&gt;<span class="k">abs</span> (L<span class="y">`val</span>)-B<span class="y">`val</span>;(L[<span class="y">`lim</span>]~&#x27;B<span class="y">`lim</span>)|<span class="d">1e-9</span>&gt;<span class="k">abs</span> (L<span class="y">`lim</span>)-B<span class="y">`lim</span>);
+  $[<span class="d">0</span>=d;<span class="s">&quot;live = batch: &quot;</span>,<span class="k">string</span>[<span class="k">count</span> L],<span class="s">&quot; decisions, every pass, reason, mask, value and limit&quot;</span>;<span class="s">&quot;live and batch differ at &quot;</span>,<span class="k">string</span>[d],<span class="s">&quot; events&quot;</span>]}
+-<span class="d">1</span> <span class="s">&quot;mon: rej[]  ev 10  util[]  book`PORT  sigma`PORT  kill`PROP  unkill`PROP  same[]&quot;</span>;
 
 
 <span class="c">/ pre-trade-risk : the tickerplant&#x27;s schema. tick.q loads it from tick/sym.q (a link to this file).</span>
 <span class="c">/ Every table opens with `time`sym; the tickerplant stamps time on receipt, so publishers send every column except time.</span>
 quote:([]                                   <span class="c">/ NBBO, once a second per name</span>
-  time:`timespan$(); sym:`g#`symbol$(); k:`long$(); bid:`float$(); ask:`float$() )
+  time:<span class="y">`timespan</span>$(); sym:<span class="y">`g</span>#<span class="y">`symbol</span>$(); k:<span class="y">`long</span>$(); bid:<span class="y">`float</span>$(); ask:<span class="y">`float</span>$() )
 ord:([]                                     <span class="c">/ order events: new, amd, cxl, cxd, fil; kil and unk from the desk</span>
-  time:`timespan$(); sym:`g#`symbol$(); eid:`long$(); cl:`symbol$(); side:`long$();
-  qty:`float$(); px:`float$(); ev:`symbol$(); oid:`long$(); et:`long$() )      <span class="c">/ et: session time, ns</span>
+  time:<span class="y">`timespan</span>$(); sym:<span class="y">`g</span>#<span class="y">`symbol</span>$(); eid:<span class="y">`long</span>$(); cl:<span class="y">`symbol</span>$(); side:<span class="y">`long</span>$();
+  qty:<span class="y">`float</span>$(); px:<span class="y">`float</span>$(); ev:<span class="y">`symbol</span>$(); oid:<span class="y">`long</span>$(); et:<span class="y">`long</span>$() )      <span class="c">/ et: session time, ns</span>
 risk:([]                                    <span class="c">/ one decision per order event, from the gate</span>
-  time:`timespan$(); sym:`g#`symbol$(); eid:`long$(); cl:`symbol$(); ev:`symbol$(); oid:`long$();
-  ok:`boolean$(); reason:`symbol$(); val:`float$(); lim:`float$(); msk:`long$();
-  upos:`float$(); ugross:`float$(); unet:`float$(); ucred:`float$(); ufact:`float$(); uliq:`float$() )   <span class="c">/ utilisation, value over limit</span>
+  time:<span class="y">`timespan</span>$(); sym:<span class="y">`g</span>#<span class="y">`symbol</span>$(); eid:<span class="y">`long</span>$(); cl:<span class="y">`symbol</span>$(); ev:<span class="y">`symbol</span>$(); oid:<span class="y">`long</span>$();
+  ok:<span class="y">`boolean</span>$(); reason:<span class="y">`symbol</span>$(); val:<span class="y">`float</span>$(); lim:<span class="y">`float</span>$(); msk:<span class="y">`long</span>$();
+  upos:<span class="y">`float</span>$(); ugross:<span class="y">`float</span>$(); unet:<span class="y">`float</span>$(); ucred:<span class="y">`float</span>$(); ufact:<span class="y">`float</span>$(); uliq:<span class="y">`float</span>$() )   <span class="c">/ utilisation, value over limit</span>
 </pre></div></div></details>
 <div class="lab"><div><h4>6 · Try a limit</h4><p>Loosen PORT's short limit to 10% of NAV, replay, and count what changes.</p></div>
 <div class="code"><button>copy</button><pre>cd ~/Code/pre-trade-risk && q ptr.q -q &lt;&lt;&lt; 'L:.ptr.LIM; L[`poss]:@[L`poss;5;:;5e7]; R2:.ptr.run[L;1b]; show select n:count i by rsn:.ptr.RS rsn from R2 where cl=`PORT,ev=`new; exit 0'</pre></div></div>
