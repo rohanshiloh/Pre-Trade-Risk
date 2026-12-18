@@ -173,6 +173,8 @@ system"l var.q";
   $[x[0]>L[`posl] ci;f,:enlist(8;x 0;L[`posl] ci);x[1]>L[`poss] ci;f,:enlist(8;x 1;L[`poss] ci);::];
   f,:raze {[x;lm;j] $[x[j]>lm j;enlist(9+j;x j;lm j);()]}[2_x;lm] each til 5;
   u:((x[0]%L[`posl] ci)|x[1]%L[`poss] ci),(2_x)%lm;
+  s0:.ptr.frisk (((.ptr.pos ci)+.ptr.rb ci)-.ptr.rs ci)*.ptr.MID[;tt div .ptr.NS];   / the book's sigma without the order
+  f:f where not (f[;0]=12)&x[5]<s0;                                            / trading down: an order that lowers sigma passes the factor limit
   if[$[ev=`amd;(qq<=o`rem)&pp=o`px;0b]; f:f where f[;0] in 1 2];              / risk-reducing amend: only the kill switch and the throttle stop it
   if[count f; r:first f; :.ptr.out[0b;r 0;sum `long$2 xexp f[;0];r 1;r 2;h;u]];
   $[ev=`new;[o:`oid`c`s`sd`rem`px`live`rsv!(kk;ci;si;dd;qq;pp;1b;1b); .ptr.res[o;1]; `.ptr.O upsert o;

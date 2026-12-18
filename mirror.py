@@ -234,6 +234,7 @@ def check(e, t, c, s, sd, q, px, ev, oid, L, pos, rb, rs, rn, O, msgs, recent, k
     elif sh > L['poss'][c]: f.append((8, sh, L['poss'][c]))
     for j, (x, l) in enumerate(((gr, L['gross'][c]), (nt, L['net'][c]), (cr, L['cred'][c]), (fr, L['fact'][c]), (dl, L['liq'][c]))):
         if x > l: f.append((9 + j, x, l))
+    if fr < frisk(((pos[c] + rb[c]) - rs[c])*MID[:, k]): f = [x for x in f if x[0] != 12]   # trading down: lowering sigma passes the factor limit
     U[e] = max(lb/L['posl'][c], sh/L['poss'][c]), gr/L['gross'][c], nt/L['net'][c], cr/L['cred'][c], fr/L['fact'][c], dl/L['liq'][c]
     if ev == 'amd' and q <= o[3] and px == o[4]: f = [x for x in f if x[0] in (1, 2)]   # risk-reducing: only kill and throttle stop it
     if f:

@@ -8,3 +8,5 @@ __pycache__/
 tick.q
 tick/
 log/
+shock_pretrade.md
+shock.py

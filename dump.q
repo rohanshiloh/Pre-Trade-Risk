@@ -46,6 +46,10 @@ R:.ptr.R; RN:R where R[`ev]=`new; RS:.ptr.reasons R;
   101358 405 511859 465360 217321 297454 394597 218662f)]};0];
 .t.run["state: reserved = open orders, client by client";{o:select v:sum rem*px by c from .ptr.O where rsv; .t.v[.ptr.rn;0f^o[([] c:til 6)]`v]};1e-6];
 .t.run["sigma at the close, PORT, as the mirror";{abs[((.ptr.eod[] 5)`total)-8208134.846632567]%8208134.846632567};1e-9];
+.t.run["trading down: PORT over its limit sells, can't buy";{.ptr.run[.ptr.LIM;1b]; L:.ptr.LIM; L[`fact;5]:.9*(.ptr.eod[] 5)`total; `.ptr.L set L;
+  e:last select from .ptr.E where cl=`PORT,ev=`new; k:(last .ptr.E`t) div .ptr.NS; e[`t]:last .ptr.E`t; e[`sym]:`AAPL; e[`qty]:(abs type e`qty)$1001;
+  e[`px]:.ptr.MID[0;k]; e[`ev]:`new; e[`oid]:(abs type e`oid)$999999; e[`side]:(abs type e`side)$1; b:.ptr.check e;   / the buy first: refused, it changes nothing
+  e[`side]:(abs type e`side)$-1; e[`oid]:e[`oid]+1; s:.ptr.check e; .ptr.R::.ptr.run[.ptr.LIM;1b]; $[(s`ok)&(12=b`rsn)&not b`ok;0f;1f]};0];
 .t.run["kill: every parked order resolved by the close";{count .ptr.K};0];
 .t.run["kill: parked orders stay reserved, $736,888 at the kill";{i:first exec eid from .ptr.E where ev=`kil; .ptr.reset[.ptr.LIM;1b];
   .ptr.on each (1+i)#.ptr.E; r:.ptr.rn 4; p:exec sum rem*px from .ptr.K where c=4; .ptr.R::.ptr.run[.ptr.LIM;1b]; abs[r-p]+abs r-736888};1e-6];
