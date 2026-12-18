@@ -134,7 +134,7 @@ LIM = dict(
 RS = ['ok', 'kill', 'rate', 'qty', 'notional', 'collar', 'dup', 'cross', 'pos', 'gross', 'net', 'credit', 'factor', 'liquidity', 'unknown']
 
 # ======================= the engine: one fold over the stream =======================
-def run(L=LIM, cons=True, upto=None):
+def run(L=LIM, cons=True, upto=None, snaps=None):
     """cons: hold the reservation until the venue confirms the cancel (cxd), or a fill uses it up."""
     n = NE if upto is None else upto
     pos = POS0.copy(); rb = np.zeros((NCL, NSY)); rs = np.zeros((NCL, NSY)); rn = np.zeros(NCL)
@@ -196,6 +196,8 @@ def run(L=LIM, cons=True, upto=None):
                 ok[e] = True
         else: check(e, t, c, s, sd, q, px, ev, oid, L, pos, rb, rs, rn, O, msgs, recent, kill, ok, rsn, msk, val, lim, HID, U, res)
         PP[e] = pos[5]
+        if snaps is not None and (e == n - 1 or E['t'][e + 1]//(60*NS) > t//(60*NS)):   # the books at each minute's end, in $
+            snaps.append(((pos + rb) - rs)*MID[:, t//NS])
     return dict(ok=ok, rsn=rsn, msk=msk, val=val, lim=lim, U=U, H=HID, PP=PP), dict(pos=pos, rb=rb, rs=rs, rn=rn, O=O, K=K, kill=kill)
 
 def expo(c, s, sd, dq, dn, k, pos, rb, rs, rn):
