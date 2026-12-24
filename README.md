@@ -2,7 +2,7 @@
 
 **[Every Order, Every Microsecond, in q/KDB+](https://rohanshiloh.github.io/Pre-Trade-Risk/)**
 
-*The Risk Trilogy: Day, Life & Order in q/KDB+*. I. Day: [Market Risk VaR](https://rohanshiloh.github.io/var-agg/). II. Life: [Counterparty Risk and xVA](https://rohanshiloh.github.io/xva-ccr/xVA.html). III. Order: this paper.
+*Day, Life, Order, Path & Cash in q/KDB+*. I. Day: [Market Risk VaR](https://rohanshiloh.github.io/var-agg/). II. Life: [Counterparty Risk and xVA](https://rohanshiloh.github.io/xva-ccr/xVA.html). III. Order: this paper. IV. Path: in preparation. V. Cash: [Intraday Liquidity](https://rohanshiloh.github.io/intraday-liquidity/).
 
 VaR is a quantile of yesterday's P&L, and xVA an expectation over every future date. Pre-trade risk is a yes or a no, per order, before it leaves the building, against state that every fill changes. This repo builds the gate in pure q:
 
