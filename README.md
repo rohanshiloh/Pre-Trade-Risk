@@ -10,7 +10,7 @@ VaR is a quantile of yesterday's P&L, and xVA an expectation over every future d
 - thirteen checks, one verb each: kill, rate, fat finger, notional, price collar, duplicate, self-cross, position, gross, net, credit, liquidity (days at 10% of ADV), and a factor-model σ from B F Bᵀ + D
 - reserve on send, release on fill or confirmed cancel, and the race in between
 - a sixth client whose orders are the [Weights in Motion](https://rohanshiloh.github.io/port-opt-stack/) optimiser's own live run: the gate blocks the trades that took its long-only book short
-- calibration by replay, an evidence row per refusal, utilisation, and recovery from the tickerplant log with `-11!`
+- calibration by replay, an evidence row per refusal, utilisation, a limits log that shows which limit was in force, and recovery from the tickerplant log with `-11!`
 
 ## Files
 
@@ -18,7 +18,9 @@ VaR is a quantile of yesterday's P&L, and xVA an expectation over every future d
 |---|---|
 | `index.html` | The paper |
 | `ptr.q` | The engine: market, stream, risk model, checks, operations |
-| `dump.q` | 54 tests, PASS or FAIL |
+| `dump.q` | 58 tests, PASS or FAIL |
+| `limits.q` | Which limit was in force: a log of changes with two times. Shared with Intraday Liquidity |
+| `gov.q` | The governance record, and the refusals it has to explain |
 | `lat.q` | Latency per event and per check; writes `lat.json`, which the paper reads |
 | `mirror.py` | `ptr.q` in NumPy, line for line: every number in the paper. Writes `res.json` |
 | `ptr_check.py` | q against the mirror and NumPy, event by event, through PyKX |
@@ -61,7 +63,7 @@ In `mon.q`: `rej[]`, `ev 10`, `util[]`, `` book`PORT ``, `` sigma`PORT ``, `` ki
 
 ## Status
 
-`mirror.py` runs, and every number in the paper comes from it. `q dump.q` passes all 54 tests on KDB-X 5.0: q agrees with the mirror to 1e-15 or better. The latency table fills in once `lat.json` is committed.
+`mirror.py` runs, and every number in the paper comes from it. `q dump.q` passes all 58 tests on KDB-X 5.0: q agrees with the mirror to 1e-15 or better. The latency table fills in once `lat.json` is committed.
 
 ## Related
 

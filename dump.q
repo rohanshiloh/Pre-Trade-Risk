@@ -65,6 +65,13 @@ R:.ptr.R; RN:R where R[`ev]=`new; RS:.ptr.reasons R;
 .t.run["hourly vol from 1-minute mids, NVDA";{abs .ptr.hv[60][2]-0.013094236607697625};1e-12];
 .t.run["pct: nearest rank, as numpy inverted_cdf";{.t.v[.ptr.pct[.5 .9 .99;1+til 1000];500 900 990]};0];
 
+/ ---- the limits log: which limit was in force at PORT's liquidity refusals
+system"l gov.q";
+.t.run["limits log: 13 of 15 refusals were right when made";{.t.v[(count .gov.B;sum .gov.B`over0);15 13]};0];
+.t.run["limits log: as it reads now, none of them were";{sum .gov.B`over1};0];
+.t.run["limits log: twice the gate used a limit since raised";{abs 2-sum 1e-9<abs (.gov.B`held)-.gov.B`was};0];
+.t.run["limits log: one odd change, backdated and self-approved";{r:.lm.odd .gov.L; $[(1=count r)&all (first r)`late`alone;0f;1f]};0];
+
 / ---- the log: replay rebuilds the state, whole or from a crash
 .t.run["replay: -11! rebuilds the end state";{.ptr.run[.ptr.LIM;1b]; S:.ptr.state[]; f:.ptr.wlog`:ptr.log; .ptr.reset[.ptr.LIM;1b]; -11!f; $[S~.ptr.state[];0f;1f]};0];
 .t.run["recovery: replay 12,000, then go live";{S:.ptr.state[]; .ptr.reset[.ptr.LIM;1b]; -11!(12000;`:ptr.log);
